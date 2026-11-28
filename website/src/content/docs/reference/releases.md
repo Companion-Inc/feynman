@@ -9,6 +9,10 @@ This page summarizes what changed in recent Feynman releases. GitHub releases us
 
 ## Unreleased
 
+## v0.5.75 - 2026-11-28
+
+- **Pi 1.7.0.** Pi no longer reports installs, so Feynman no longer sets `PI_TELEMETRY` when you turn off Feynman's telemetry; `FEYNMAN_TELEMETRY=off` and `DO_NOT_TRACK=1` keep working for Feynman's own telemetry. An invalid `models.json` (for example `"contextWindow": "32000"`) is now reported as a warning in every mode instead of only showing up as `Model not found` or `No API key found`. On Windows, Ctrl+Break now shuts Feynman down cleanly instead of leaving the terminal in the alternate screen. GitHub Copilot keeps its prompt cache when you change the thinking level on Claude 5.x and GPT-6 models and keeps reasoning state between turns on `openai-completions` models, and Amazon Bedrock Kimi K3.1 and GLM 5.3 now follow the selected thinking level. Cloudflare's default model is now GLM-5.3 because Workers AI retired Kimi K2.6 and K2.7 Code.
+
 ## v0.5.74 - 2026-11-25
 
 - **Pi 1.6.1.** More temporary provider failures are retried automatically, including Anthropic `api_error` events mid-stream, Cloudflare HTTP 525, gateway "temporarily unavailable" errors, and OpenRouter empty responses. Very long sessions (about 120k entries since the last compaction) load again instead of failing with `Maximum call stack size exceeded`. The bash tool no longer crashes Feynman when its temp folder is full or not writable, and on Windows, closing the terminal no longer leaves commands started by the bash tool running. Thinking `off` on Claude Opus 5.5 and Sonnet 5.5 through Cloudflare AI Gateway, Vercel AI Gateway, or GitHub Copilot no longer fails with HTTP 400. `/login` now flags a stored `!command` key that fails to resolve instead of showing it as configured. The old `showCacheMissNotices` setting is replaced by separate settings under Notices in `/settings`, and an existing value carries over.
