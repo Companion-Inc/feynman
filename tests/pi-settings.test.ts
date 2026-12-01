@@ -376,3 +376,17 @@ test("ensureFeynmanSettings gives every subagent Feynman's research and web tool
 	await ensureFeynmanSettings(settingsPath, resolve(".feynman", "settings.json"), process.cwd(), "medium", authPath);
 	assert.deepEqual(read(), ["/mine/tool.ts"]);
 });
+
+test("a settings lock held by another starting Feynman is waited out, not reported as invalid JSON", async (t) => {
+	const root = mkdtempSync(join(tmpdir(), "feynman-settings-locked-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const settingsPath = join(root, "settings.json");
+	writeFileSync(join(root, "auth.json"), "{}\n");
+	writeFileSync(settingsPath, JSON.stringify({ theme: "dark" }));
+	// Pi's settings lock is a fresh <file>.lock directory; another process holds it for a second.
+	mkdirSync(`${settingsPath}.lock`);
+	const release = setTimeout(() => rmSync(`${settingsPath}.lock`, { recursive: true, force: true }), 1000);
+	t.after(() => clearTimeout(release));
+	await ensureFeynmanSettings(settingsPath, bundledSettingsPath, appRoot, "medium", join(root, "auth.json"));
+	assert.equal(JSON.parse(readFileSync(settingsPath, "utf8")).theme, "dark");
+});

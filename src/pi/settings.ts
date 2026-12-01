@@ -258,8 +258,15 @@ export async function ensureFeynmanSettings(
 	// configuration must not silently turn into an empty/default configuration.
 	const subagentDefaults = prepareSubagentDefaults(settingsPath);
 	// Feynman's agent settings are global; an untrusted project's .pi/settings.json stays out.
-	const settings = SettingsManager.create(process.cwd(), dirname(settingsPath), { projectTrusted: false });
-	const loadError = settings.drainErrors().find((error) => error.scope === "global")?.error;
+	// Pi gives up on a held settings lock after ~200ms; when many Feynman processes
+	// start on one home at once, wait for the holder instead of failing startup.
+	let settings = SettingsManager.create(process.cwd(), dirname(settingsPath), { projectTrusted: false });
+	let loadError = settings.drainErrors().find((error) => error.scope === "global")?.error;
+	for (const started = Date.now(); (loadError as NodeJS.ErrnoException | undefined)?.code === "ELOCKED" && Date.now() - started < 15_000;) {
+		await new Promise((resolveDelay) => setTimeout(resolveDelay, 100 + Math.random() * 200));
+		settings = SettingsManager.create(process.cwd(), dirname(settingsPath), { projectTrusted: false });
+		loadError = settings.drainErrors().find((error) => error.scope === "global")?.error;
+	}
 	const current: unknown = settings.getGlobalSettings();
 	if (loadError || !isRecord(current)) {
 		throw new Error(`Invalid Feynman settings at ${settingsPath}: ${loadError?.message ?? "expected a JSON object"}. Fix the JSON or delete the file. The file was not changed.`);

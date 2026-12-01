@@ -6,6 +6,11 @@ GitHub release notes are generated from the matching `## vX.Y.Z` section in this
 
 ## Unreleased
 
+## v0.5.76 - 2026-12-01
+
+- **Many Feynman runs can start at once on one home folder.** When dozens of `feynman` processes started together, for example a batch of `feynman review` runs, some failed at startup with `Invalid Feynman settings ... Lock file is already being held. Fix the JSON or delete the file.` even though the settings file was fine. Feynman now waits up to 15 seconds for the other process to release the settings lock.
+- A new `cross-spawn` advisory ([GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m)) affects the 7.0.6 copy that Pi 1.7.0 pins for its own use. It only matters on Windows when a batch file is started with arguments an attacker controls. Feynman can't change Pi's copy. It will update when Pi ships a release with `cross-spawn` 7.1.0 or later.
+
 ## v0.5.75 - 2026-11-28
 
 - **Pi 1.7.0.** Pi no longer reports installs, so Feynman no longer sets `PI_TELEMETRY` when you turn off Feynman's telemetry; `FEYNMAN_TELEMETRY=off` and `DO_NOT_TRACK=1` keep working for Feynman's own telemetry. An invalid `models.json` (for example `"contextWindow": "32000"`) is now reported as a warning in every mode instead of only showing up as `Model not found` or `No API key found`. On Windows, Ctrl+Break now shuts Feynman down cleanly instead of leaving the terminal in the alternate screen. GitHub Copilot keeps its prompt cache when you change the thinking level on Claude 5.x and GPT-6 models and keeps reasoning state between turns on `openai-completions` models, and Amazon Bedrock Kimi K3.1 and GLM 5.3 now follow the selected thinking level. Cloudflare's default model is now GLM-5.3 because Workers AI retired Kimi K2.6 and K2.7 Code.
