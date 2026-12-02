@@ -4,7 +4,7 @@ This file is the public release history for Feynman. Keep entries user-facing: w
 
 GitHub release notes are generated from the matching `## vX.Y.Z` section in this file.
 
-## Unreleased
+## v0.5.77 - 2026-12-01
 
 - **Complete concurrent settings lock handling, accurate error messages, and untrusted-project isolation.** Concurrent `feynman` launches now wait out held settings locks across reads, writes (`flush`), `sessionDir`, `feynman status`, `feynman model set`, `feynman packages`, and `feynman doctor`, and serialize non-Pi settings edits under Pi's settings lock with atomic writes instead of racing unlocked `writeFileSync`. Non-JSON settings failures (`ELOCKED`, `EPERM`, `EACCES`) now report the actual lock or permission cause instead of advising users to fix JSON or delete their settings file, and untrusted project `.pi/settings.json` files can no longer override Feynman's global `sessionDir` or default model lookup.
 - **More resilient arXiv and Hugging Face lookups.** arXiv ID lookups now retry transient HTTP 429 responses up to twice (honoring `Retry-After`) and fall back to OpenAlex when both arXiv and Semantic Scholar are rate-limited. Hugging Face Hub tools now enforce a 25-second request timeout, retry transient 429 responses once, and suggest `HF_TOKEN` when unauthenticated requests hit 401/429.
