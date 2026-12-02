@@ -1,5 +1,6 @@
-import { readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { randomUUID } from "node:crypto";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 
 import { type ExtensionAPI, getAgentDir } from "@earendil-works/pi-coding-agent";
 
@@ -56,7 +57,18 @@ function setConfiguredServiceTier(settingsPath: string, tier: FeynmanServiceTier
 		delete settings.serviceTier;
 	}
 
-	writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n", "utf8");
+	const dir = dirname(settingsPath);
+	mkdirSync(dir, { recursive: true });
+	const tempPath = join(dir, `.${randomUUID()}.tmp`);
+	try {
+		writeFileSync(tempPath, JSON.stringify(settings, null, 2) + "\n", "utf8");
+		renameSync(tempPath, settingsPath);
+	} catch (error) {
+		try {
+			rmSync(tempPath, { force: true });
+		} catch {}
+		throw error;
+	}
 }
 
 function resolveActiveServiceTier(settingsPath: string): FeynmanServiceTier | undefined {

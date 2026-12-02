@@ -38,17 +38,18 @@ import {
 	resolveExplicitModelSpec,
 	ensureFeynmanSettings,
 	normalizeThinkingLevel,
+	openGlobalSettings,
 	type ThinkingLevel,
 } from "./pi/settings.js";
 import { BUNDLED_PI_PACKAGES, buildPiEnv, findWindowsBash, WINDOWS_BASH_MISSING_NOTICE, type PiRuntimeOptions } from "./pi/runtime.js";
 import { getConfiguredServiceTier, normalizeServiceTier, setConfiguredServiceTier } from "./model/service-tier.js";
 import {
 	authenticateModelProvider,
-	getCurrentModelSpec,
 	isLocalModelProvider,
 	loginModelProvider,
 	logoutModelProvider,
 	printModelList,
+	readCurrentModelSpec,
 	selectDefaultModel,
 	setDefaultModelSpec,
 } from "./model/commands.js";
@@ -63,7 +64,6 @@ import { fetchLatestFeynmanVersion, getFeynmanUpgradeLines, isNewerVersion } fro
 import { runDoctor, runStatus } from "./setup/doctor.js";
 import { setupPreviewDependencies } from "./setup/preview.js";
 import { runSetup } from "./setup/setup.js";
-import { SettingsManager } from "@earendil-works/pi-coding-agent";
 import { noModelMessage } from "./setup/prompts.js";
 import {
 	captureTelemetryEvent,
@@ -339,8 +339,9 @@ async function handleUpdateCommand(piOptions: PiRuntimeOptions, feynmanVersion: 
 }
 
 async function handlePackagesCommand(subcommand: string | undefined, args: string[], piOptions: PiRuntimeOptions): Promise<void> {
+	const { settings } = await openGlobalSettings(resolve(piOptions.feynmanAgentDir, "settings.json"));
 	const configuredSources = new Set(
-		SettingsManager.create(process.cwd(), piOptions.feynmanAgentDir, { projectTrusted: false })
+		settings
 			.getPackages()
 			.map((entry) => (typeof entry === "string" ? entry : entry.source)),
 	);
@@ -662,21 +663,22 @@ async function runMain(input: { here: string; appRoot: string; feynmanVersion: s
 	}
 
 	const workingDir = resolve(values.cwd ?? process.cwd());
+	const feynmanSettingsPath = resolve(feynmanAgentDir, "settings.json");
+	const feynmanAuthPath = resolve(feynmanAgentDir, "auth.json");
+	const { defaultThinkingLevel, launchThinkingLevel } = resolveThinkingConfig(values.thinking ?? process.env.FEYNMAN_THINKING);
+
+	let settingsSnapshot = await ensureFeynmanSettings(feynmanSettingsPath, bundledSettingsPath, appRoot, defaultThinkingLevel, feynmanAuthPath);
+
 	// Pi's order: --session-dir, then PI_CODING_AGENT_SESSION_DIR, then the sessionDir
 	// setting; Feynman's own default comes last.
 	const sessionDir = resolve(
 		workingDir,
 		values["session-dir"] ??
 			process.env.PI_CODING_AGENT_SESSION_DIR ??
-			SettingsManager.create(workingDir, feynmanAgentDir).getSessionDir() ??
+			settingsSnapshot.sessionDir ??
 			getDefaultSessionDir(feynmanHome),
 	);
-	const feynmanSettingsPath = resolve(feynmanAgentDir, "settings.json");
-	const feynmanAuthPath = resolve(feynmanAgentDir, "auth.json");
-	const { defaultThinkingLevel, launchThinkingLevel } = resolveThinkingConfig(values.thinking ?? process.env.FEYNMAN_THINKING);
 	const piOptions: PiRuntimeOptions = { appRoot, workingDir, sessionDir, feynmanAgentDir, feynmanVersion };
-
-	await ensureFeynmanSettings(feynmanSettingsPath, bundledSettingsPath, appRoot, defaultThinkingLevel, feynmanAuthPath);
 
 	if (values.export) {
 		process.exitCode = await runPi(piOptions, ["--export", values.export, ...positionals], buildPiEnv(piOptions));
@@ -832,7 +834,7 @@ async function runMain(input: { here: string; appRoot: string; feynmanVersion: s
 	const workflowRest = appendWorkflowFlagPositionals(command, rest, values);
 	const promptOptions = resolvePiPromptOptions(command, workflowRest, values.prompt, workflowCommandNames);
 	const promptGiven = Boolean(promptOptions.oneShotPrompt || promptOptions.initialPrompt);
-	const currentModelSpec = getCurrentModelSpec(feynmanSettingsPath);
+	const currentModelSpec = settingsSnapshot.currentModelSpec;
 	if (await shouldRunInteractiveSetup(
 		explicitModelSpec,
 		currentModelSpec,
@@ -849,13 +851,13 @@ async function runMain(input: { here: string; appRoot: string; feynmanVersion: s
 			defaultThinkingLevel,
 			modelOnly: true,
 		});
-		if (!getCurrentModelSpec(feynmanSettingsPath)) {
+		if (!await readCurrentModelSpec(feynmanSettingsPath)) {
 			console.error(noModelMessage(promptGiven));
 			process.exitCode = 1;
 			exitReason = "no_model";
 			return;
 		}
-		await ensureFeynmanSettings(feynmanSettingsPath, bundledSettingsPath, appRoot, defaultThinkingLevel, feynmanAuthPath);
+		settingsSnapshot = await ensureFeynmanSettings(feynmanSettingsPath, bundledSettingsPath, appRoot, defaultThinkingLevel, feynmanAuthPath);
 	}
 	if (!explicitModelSpec && mode !== "rpc" && !(process.stdin.isTTY && process.stdout.isTTY)
 		&& (await getAuthenticatedModelRecords(feynmanAuthPath)).length === 0) {
@@ -883,14 +885,14 @@ async function runMain(input: { here: string; appRoot: string; feynmanVersion: s
 		!promptOptions.initialPrompt;
 	let preLaunchNotice: string | undefined;
 	if (command && workflowCommandNames.has(command) && mode !== "rpc" && mode !== "json" && process.stdout.isTTY) {
-		const effectiveSpec = explicitModelSpec ?? getCurrentModelSpec(feynmanSettingsPath);
+		const effectiveSpec = explicitModelSpec ?? settingsSnapshot.currentModelSpec;
 		const providerId = effectiveSpec?.split("/")[0] ?? "";
 		if (effectiveSpec && await isLocalModelProvider(feynmanAuthPath, providerId)) {
 			preLaunchNotice = buildLocalModelWorkflowNotice(effectiveSpec, command);
 		}
 	}
 	if (process.platform === "win32" && mode !== "rpc" && mode !== "json" && process.stdout.isTTY) {
-		if (!SettingsManager.create(workingDir, feynmanAgentDir, { projectTrusted: false }).getShellPath() && !findWindowsBash()) {
+		if (!settingsSnapshot.shellPath && !findWindowsBash()) {
 			preLaunchNotice = [preLaunchNotice, WINDOWS_BASH_MISSING_NOTICE].filter(Boolean).join("\n");
 		}
 	}

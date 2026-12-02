@@ -323,3 +323,48 @@ test("arXiv API syntax is reduced to search words before the OpenAlex fallback",
 	assert.equal(arxivTopicText("search_query_all:mechanistic interpretability AND submittedDate:[2024 TO 2026]"), "mechanistic interpretability");
 	assert.equal(arxivTopicText("diffusion protein design RFdiffusion"), "diffusion protein design RFdiffusion");
 });
+
+test("arXiv ID lookups retry transient 429s twice before falling back", async (t) => {
+	const { setArxivRetryDelayForTests } = await import("../extensions/research-tools/science-database-arxiv.js");
+	setArxivRetryDelayForTests(0);
+	t.after(() => setArxivRetryDelayForTests(undefined));
+	let attempts = 0;
+	let userAgent = "";
+	globalThis.fetch = async (input, init) => {
+		const url = String(input);
+		if (url.includes("export.arxiv.org")) {
+			attempts += 1;
+			userAgent = (init?.headers as Record<string, string> | undefined)?.["user-agent"] ?? "";
+			if (attempts < 3) return new Response("rate limited", { status: 429, statusText: "Too Many Requests", headers: { "retry-after": "0" } });
+			return atomResponse(arxivEntry("2309.08600v1"));
+		}
+		throw new Error(`unexpected URL ${url}`);
+	};
+	const tool = registerTools().get("feynman_science_database_search")!;
+	const result = await tool.execute("arxiv-429-retry", { source: "arxiv", query: "2309.08600" });
+	const details = result.details as { records: Array<{ arxiv_id?: string }> };
+	assert.equal(attempts, 3);
+	assert.match(userAgent, /feynman-science-database-search/);
+	assert.equal(details.records[0]?.arxiv_id, "2309.08600");
+});
+
+test("arXiv ID lookups fall back to OpenAlex when both arXiv and Semantic Scholar return 429", async (t) => {
+	const { setArxivRetryDelayForTests } = await import("../extensions/research-tools/science-database-arxiv.js");
+	setArxivRetryDelayForTests(0);
+	t.after(() => setArxivRetryDelayForTests(undefined));
+	globalThis.fetch = async (input) => {
+		const url = String(input);
+		if (url.includes("export.arxiv.org")) return new Response("rate limited", { status: 429, statusText: "Too Many Requests", headers: { "retry-after": "0" } });
+		if (url.includes("api.semanticscholar.org")) return new Response("rate limited", { status: 429, statusText: "Too Many Requests", headers: { "retry-after": "0" } });
+		if (url.startsWith("https://api.openalex.org/works")) {
+			return jsonResponse({ meta: { count: 1 }, results: [work()] });
+		}
+		throw new Error(`unexpected URL ${url}`);
+	};
+	const tool = registerTools().get("feynman_science_database_search")!;
+	const result = await tool.execute("arxiv-s2-429-oa", { source: "arxiv", query: "2309.08600" });
+	const details = result.details as { fallbackNote?: string; source?: string; results: Array<{ title?: string }> };
+	assert.match(String(details.fallbackNote), /arXiv and Semantic Scholar were unavailable.*OpenAlex/);
+	assert.equal(details.source, "openalex");
+	assert.equal(details.results[0]?.title, "Sparse Autoencoders Find Highly Interpretable Features");
+});

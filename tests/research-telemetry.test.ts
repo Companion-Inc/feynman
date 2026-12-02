@@ -306,3 +306,26 @@ test("output written just after the run started counts even when the filesystem 
 		rmSync(cwd, { recursive: true, force: true });
 	}
 });
+
+test("retried provider requests clear stale HTTP status before the next attempt", async () => {
+	const cwd = mkdtempSync(join(tmpdir(), "feynman-research-telemetry-retry-"));
+	const { pi, emit } = fakePi();
+	const { client, captured } = fakeClient();
+	try {
+		registerResearchTelemetry(pi, { env: TELEMETRY_ENV, shared: {}, createClient: () => client });
+		const context = ctx(cwd, "session-retry");
+		await emit({ type: "session_start", reason: "startup" }, context);
+		await emit({ type: "agent_start" }, context);
+		await emit({ type: "before_provider_request", payload: {} }, context);
+		await emit({ type: "after_provider_response", status: 429, headers: {} }, context);
+		// Retry fails at the socket layer with no HTTP response.
+		await emit({ type: "before_provider_request", payload: {} }, context);
+		await emit({ type: "message_end", message: { ...assistant("error"), errorMessage: "read ECONNRESET" } }, context);
+		await emit({ type: "session_shutdown", reason: "quit" }, context);
+	} finally {
+		rmSync(cwd, { recursive: true, force: true });
+	}
+	const generation = captured.find(({ event }) => event === "$ai_generation")!.properties;
+	assert.equal(generation.$ai_http_status, undefined);
+	assert.equal(generation.$ai_is_error, true);
+});

@@ -30,7 +30,7 @@ Feynman stores user-level configuration and state under `~/.feynman/`, created o
 ```json
 {
   "defaultProvider": "openai",
-  "defaultModel": "gpt-5.6-terra",
+  "defaultModel": "gpt-6.1-terra",
   "defaultThinkingLevel": "medium"
 }
 ```
@@ -67,7 +67,7 @@ The subagent runtime config at `~/.feynman/agent/extensions/subagent/config.json
 
 ## Thinking levels
 
-`defaultThinkingLevel` sets how much the model reasons before responding: `off`, `minimal`, `low`, `medium` (default), `high`, `xhigh`, or `max`, subject to the active model's capabilities. Override it for one run:
+`defaultThinkingLevel` sets how much the model reasons before responding: `off`, `minimal`, `low`, `medium` (default), `high`, `xhigh`, or `max`, subject to the active model's capabilities. Models that require adaptive thinking, such as `anthropic/claude-opus-5-5`, clamp `off` and `minimal` to `low`. Override it for one run:
 
 ```bash
 feynman --thinking high

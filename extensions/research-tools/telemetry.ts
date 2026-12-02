@@ -232,6 +232,7 @@ export function registerResearchTelemetry(
 
 	pi.on("before_provider_request", () => {
 		requestStartedAt = now();
+		httpStatus = undefined;
 	});
 
 	pi.on("after_provider_response", (event) => {

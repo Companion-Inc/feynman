@@ -9,6 +9,11 @@ This page summarizes what changed in recent Feynman releases. GitHub releases us
 
 ## Unreleased
 
+- **Complete concurrent settings lock handling, accurate error messages, and untrusted-project isolation.** Concurrent `feynman` launches now wait out held settings locks across reads, writes (`flush`), `sessionDir`, `feynman status`, `feynman model set`, `feynman packages`, and `feynman doctor`, and serialize non-Pi settings edits under Pi's settings lock with atomic writes instead of racing unlocked `writeFileSync`. Non-JSON settings failures (`ELOCKED`, `EPERM`, `EACCES`) now report the actual lock or permission cause instead of advising users to fix JSON or delete their settings file, and untrusted project `.pi/settings.json` files can no longer override Feynman's global `sessionDir` or default model lookup.
+- **More resilient arXiv and Hugging Face lookups.** arXiv ID lookups now retry transient HTTP 429 responses up to twice (honoring `Retry-After`) and fall back to OpenAlex when both arXiv and Semantic Scholar are rate-limited. Hugging Face Hub tools now enforce a 25-second request timeout, retry transient 429 responses once, and suggest `HF_TOKEN` when unauthenticated requests hit 401/429.
+- **Clearer Claude Opus 5.5 error hints and clean retry telemetry.** Provider error hints now explain adaptive-thinking (`thinking.type.disabled`), effort-cap (`Invalid effort level`), thinking-signature, and `tool_choice` errors, and research telemetry clears stale HTTP status codes between retried attempts.
+- **Audit updates.** Scopes the new `minimatch` advisories ([GHSA-cf2h-pxjq-68xw](https://github.com/advisories/GHSA-cf2h-pxjq-68xw), [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4), [GHSA-hqmv-qgp3-jx75](https://github.com/advisories/GHSA-hqmv-qgp3-jx75)) strictly to Pi 1.7.0's pinned `11.0.3` copy, and updates the website's `minimatch` override to `11.0.10` (0 advisories).
+
 ## v0.5.76 - 2026-12-01
 
 - **Many Feynman runs can start at once on one home folder.** When dozens of `feynman` processes started together, for example a batch of `feynman review` runs, some failed at startup with `Invalid Feynman settings ... Lock file is already being held. Fix the JSON or delete the file.` even though the settings file was fine. Feynman now waits up to 15 seconds for the other process to release the settings lock.

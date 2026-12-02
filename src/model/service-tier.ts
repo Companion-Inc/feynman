@@ -1,5 +1,6 @@
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { randomUUID } from "node:crypto";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 import { readJsonFile } from "../config/json-file.js";
 
@@ -45,8 +46,18 @@ export function setConfiguredServiceTier(settingsPath: string, tier: FeynmanServ
 		delete settings.serviceTier;
 	}
 
-	mkdirSync(dirname(settingsPath), { recursive: true });
-	writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n", "utf8");
+	const dir = dirname(settingsPath);
+	mkdirSync(dir, { recursive: true });
+	const tempPath = join(dir, `.${randomUUID()}.tmp`);
+	try {
+		writeFileSync(tempPath, JSON.stringify(settings, null, 2) + "\n", "utf8");
+		renameSync(tempPath, settingsPath);
+	} catch (error) {
+		try {
+			rmSync(tempPath, { force: true });
+		} catch {}
+		throw error;
+	}
 }
 
 export function resolveActiveServiceTier(settingsPath: string): FeynmanServiceTier | undefined {

@@ -30,10 +30,19 @@ function cleanQuery(query: string): string {
 }
 
 // arXiv's API terms ask for no more than one request every three seconds, and
-// parallel lookups got 429. Requests run one after another at that pace, and a
-// 429 is retried once after the same wait.
+// parallel lookups across subagent processes can still collide and get 429.
+// Requests run one after another at that pace, and 429s retry up to twice with
+// jittered backoff (honoring Retry-After when sent).
 const arxivPacer = createRequestPacer();
 export const ARXIV_MIN_GAP_MS = 3000;
+const ARXIV_MAX_429_RETRIES = 2;
+const ARXIV_MAX_RETRY_WAIT_MS = 10_000;
+let arxivRetryDelayOverrideMs: number | undefined;
+
+/** Test seam: shorten retry/pacing delays so 429 retry tests run fast. */
+export function setArxivRetryDelayForTests(ms?: number): void {
+	arxivRetryDelayOverrideMs = ms !== undefined && ms >= 0 ? ms : undefined;
+}
 
 // The query held no arXiv ID; the caller searches another index for `topic`.
 export class ArxivTopicQueryError extends Error {
@@ -49,26 +58,41 @@ export class ArxivUnavailableError extends Error {
 	}
 }
 
+function parseRetryAfterMs(header: string | null): number | undefined {
+	if (!header) return undefined;
+	const seconds = Number(header.trim());
+	return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : undefined;
+}
+
 async function fetchText(url: URL, accept: string): Promise<string> {
+	const minGapMs = arxivRetryDelayOverrideMs ?? ARXIV_MIN_GAP_MS;
 	for (let attempt = 0; ; attempt += 1) {
-		const result = await arxivPacer(ARXIV_MIN_GAP_MS, async () => {
+		const outcome = await arxivPacer(minGapMs, async (): Promise<{ text: string } | { retryMs: number }> => {
 			const controller = new AbortController();
 			const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 			try {
 				const response = await fetch(url, {
-					headers: { accept },
+					headers: {
+						accept,
+						"user-agent": "feynman-science-database-search/1.0 (https://github.com/Companion-Inc/feynman)",
+					},
 					signal: controller.signal,
 				});
-				if (response.status === 429 && attempt === 0) return undefined;
+				if (response.status === 429 && attempt < ARXIV_MAX_429_RETRIES) {
+					const retryAfterMs = parseRetryAfterMs(response.headers.get("retry-after"));
+					const backoffMs = arxivRetryDelayOverrideMs ?? Math.min(ARXIV_MIN_GAP_MS * 2 ** attempt + Math.random() * 750, ARXIV_MAX_RETRY_WAIT_MS);
+					return { retryMs: Math.min(retryAfterMs ?? backoffMs, ARXIV_MAX_RETRY_WAIT_MS) };
+				}
 				if (!response.ok) {
 					throw new Error(`${url.hostname} request failed: ${response.status} ${response.statusText}`);
 				}
-				return await response.text();
+				return { text: await response.text() };
 			} finally {
 				clearTimeout(timeout);
 			}
 		});
-		if (result !== undefined) return result;
+		if ("text" in outcome) return outcome.text;
+		if (outcome.retryMs > 0) await new Promise((resolve) => setTimeout(resolve, outcome.retryMs));
 	}
 }
 

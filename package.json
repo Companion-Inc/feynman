@@ -44,7 +44,8 @@
     "start:dist": "node ./bin/feynman.js",
     "test": "node --import tsx --import ./tests/isolate-tmpdir.ts --test --test-concurrency=1 tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "architecture:check": "node ./scripts/check-architecture.mjs"
+    "architecture:check": "node ./scripts/check-architecture.mjs",
+    "health:verify": "node ./scripts/health-verify.mjs"
   },
   "keywords": [
     "pi-package",

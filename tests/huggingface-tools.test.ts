@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 
-import { registerHuggingFaceTools } from "../extensions/research-tools/huggingface.js";
+import { registerHuggingFaceTools, setHuggingFaceRetryDelayForTests } from "../extensions/research-tools/huggingface.js";
 
 type Tool = {
 	name: string;
@@ -127,4 +127,34 @@ test("Hugging Face file reader refuses likely large or binary files before downl
 		/Refusing to read likely large or binary Hugging Face file/,
 	);
 	assert.deepEqual(requests, []);
+});
+
+test("Hugging Face file reader retries a transient 429 and hints HF_TOKEN when still rate-limited", async (t) => {
+	setHuggingFaceRetryDelayForTests(0);
+	t.after(() => setHuggingFaceRetryDelayForTests(undefined));
+	delete process.env.HF_TOKEN;
+	delete process.env.HUGGINGFACE_HUB_TOKEN;
+
+	let attempts = 0;
+	globalThis.fetch = async () => {
+		attempts += 1;
+		if (attempts === 1) return new Response("slow down", { status: 429, statusText: "Too Many Requests" });
+		return new Response("ok-body", { status: 200, headers: { "content-type": "text/plain" } });
+	};
+	const tools = registerTools();
+	const recovered = await tools.get("hf_repo_read_file")!.execute("call-5", {
+		repo: "org/test-dataset",
+		path: "README.md",
+	});
+	assert.equal(attempts, 2);
+	assert.equal((recovered.details as Record<string, unknown>).content, "ok-body");
+
+	globalThis.fetch = async () => new Response("still limited", { status: 429, statusText: "Too Many Requests" });
+	await assert.rejects(
+		async () => tools.get("hf_repo_read_file")!.execute("call-6", {
+			repo: "org/test-dataset",
+			path: "README.md",
+		}),
+		/429 Too Many Requests.*HF_TOKEN/,
+	);
 });

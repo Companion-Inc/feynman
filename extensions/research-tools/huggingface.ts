@@ -8,6 +8,15 @@ const HF_BASE = "https://huggingface.co";
 const DEFAULT_FILE_LIMIT = 200;
 const DEFAULT_READ_CHARS = 20_000;
 const MAX_READ_CHARS = 60_000;
+const REQUEST_TIMEOUT_MS = 25_000;
+const DEFAULT_RETRY_WAIT_MS = 1_500;
+const MAX_RETRY_WAIT_MS = 5_000;
+let hfRetryDelayOverrideMs: number | undefined;
+
+/** Test seam: shorten 429 retry wait so tests run fast. */
+export function setHuggingFaceRetryDelayForTests(ms?: number): void {
+	hfRetryDelayOverrideMs = ms !== undefined && ms >= 0 ? ms : undefined;
+}
 const BLOCKED_FILE_EXTENSIONS = new Set([
 	".7z",
 	".bin",
@@ -41,16 +50,59 @@ function repoTypeResolvePrefix(repoType: RepoType): string {
 	return repoType === "model" ? "" : repoType === "dataset" ? "datasets/" : "spaces/";
 }
 
+function hasHfToken(): boolean {
+	return Boolean((process.env.HF_TOKEN ?? process.env.HUGGINGFACE_HUB_TOKEN)?.trim());
+}
+
 function authHeaders(): Record<string, string> {
 	const token = process.env.HF_TOKEN ?? process.env.HUGGINGFACE_HUB_TOKEN;
 	return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-async function fetchJson(url: string): Promise<unknown> {
-	const response = await fetch(url, { headers: authHeaders() });
-	if (!response.ok) {
-		throw new Error(`Hugging Face request failed: ${response.status} ${response.statusText}`);
+function hfRetryWaitMs(response: Response): number {
+	if (hfRetryDelayOverrideMs !== undefined) return hfRetryDelayOverrideMs;
+	const header = response.headers.get("retry-after");
+	const seconds = header ? Number(header.trim()) : Number.NaN;
+	if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, MAX_RETRY_WAIT_MS);
+	return DEFAULT_RETRY_WAIT_MS;
+}
+
+function formatHfHttpError(prefix: string, status: number, statusText: string): Error {
+	const suffix = !hasHfToken() && (status === 401 || status === 429)
+		? " Set HF_TOKEN (or HUGGINGFACE_HUB_TOKEN) for authenticated access and higher rate limits."
+		: "";
+	return new Error(`${prefix}: ${status} ${statusText}${suffix}`);
+}
+
+async function fetchWithTimeoutAndRetry(url: string, errorPrefix: string): Promise<Response> {
+	for (let attempt = 0; attempt <= 1; attempt += 1) {
+		const controller = new AbortController();
+		const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+		try {
+			const response = await fetch(url, { headers: authHeaders(), signal: controller.signal });
+			if (response.status === 429 && attempt === 0) {
+				const waitMs = hfRetryWaitMs(response);
+				if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
+				continue;
+			}
+			if (!response.ok) {
+				throw formatHfHttpError(errorPrefix, response.status, response.statusText);
+			}
+			return response;
+		} catch (error) {
+			if (error instanceof Error && error.name === "AbortError") {
+				throw new Error(`Hugging Face did not respond within ${REQUEST_TIMEOUT_MS / 1000} s. Retry, or set HF_TOKEN if rate-limited.`);
+			}
+			throw error;
+		} finally {
+			clearTimeout(timeout);
+		}
 	}
+	throw new Error(`${errorPrefix}: retry limit exceeded`);
+}
+
+async function fetchJson(url: string): Promise<unknown> {
+	const response = await fetchWithTimeoutAndRetry(url, "Hugging Face request failed");
 	return response.json();
 }
 
@@ -151,10 +203,7 @@ async function readRepoFile(params: {
 	assertReadableHubFile(cleanPath);
 	const filePath = cleanPath.split("/").map(encodeURIComponent).join("/");
 	const url = `${HF_BASE}/${repoTypeResolvePrefix(params.repoType)}${encoded}/resolve/${revision}/${filePath}`;
-	const response = await fetch(url, { headers: authHeaders() });
-	if (!response.ok) {
-		throw new Error(`Hugging Face file read failed: ${response.status} ${response.statusText}`);
-	}
+	const response = await fetchWithTimeoutAndRetry(url, "Hugging Face file read failed");
 	const contentType = response.headers.get("content-type") ?? "";
 	const text = await response.text();
 	const maxChars = safeNumber(params.maxChars, DEFAULT_READ_CHARS, MAX_READ_CHARS);
