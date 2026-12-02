@@ -446,7 +446,33 @@ async function semanticScholarByArxivIds(ids: string[]): Promise<Record<string, 
 	return { schema: "feynman.scienceDatabaseSearch.v1", source: "semanticscholar", query: ids.join(","), not_found: notFound, results, provenance: { endpoints } };
 }
 
-async function searchArxivWithFallback(params: ScienceDatabaseSearchParams): Promise<Record<string, unknown>> {
+// arXiv IDs looked up on OpenAlex by arXiv DOI when both arXiv and Semantic Scholar are unavailable.
+async function openAlexByArxivIds(ids: string[]): Promise<Record<string, unknown>> {
+	const endpoints: string[] = [];
+	const results: Record<string, unknown>[] = [];
+	const notFound: string[] = [];
+	for (const id of ids.slice(0, 10)) {
+		const bare = id.replace(/v\d+$/, "");
+		try {
+			const lookup = await searchOpenAlex({ limit: 1, query: `doi:10.48550/arXiv.${bare}`, source: "openalex" });
+			const provenance = recordValue(lookup.provenance);
+			endpoints.push(...arrayValue(provenance.endpoints).filter((entry): entry is string => typeof entry === "string"));
+			results.push(...arrayValue(lookup.results).map(recordValue));
+		} catch (error) {
+			if (error instanceof Error && /^OpenAlex has no work for doi:/i.test(error.message)) {
+				notFound.push(id);
+				continue;
+			}
+			throw error;
+		}
+	}
+	return { schema: "feynman.scienceDatabaseSearch.v1", source: "openalex", query: ids.join(","), not_found: notFound, results, provenance: { endpoints } };
+}
+
+async function searchArxivWithFallback(
+	params: ScienceDatabaseSearchParams,
+	options: { allowOpenAlexFallback?: boolean } = {},
+): Promise<Record<string, unknown>> {
 	try {
 		return await searchArxiv(params);
 	} catch (error) {
@@ -455,13 +481,18 @@ async function searchArxivWithFallback(params: ScienceDatabaseSearchParams): Pro
 			return { fallbackNote: "The arxiv source only looks up papers by ID, so this topic was searched with OpenAlex semantic search instead.", ...result };
 		}
 		if (error instanceof ArxivUnavailableError) {
-			let result: Record<string, unknown>;
 			try {
-				result = await semanticScholarByArxivIds(error.ids);
+				const result = await semanticScholarByArxivIds(error.ids);
+				return { fallbackNote: `arXiv was unavailable (${error.message}); these records are from Semantic Scholar.`, ...result };
 			} catch {
-				throw error;
+				if (options.allowOpenAlexFallback === false) throw error;
+				try {
+					const result = await openAlexByArxivIds(error.ids);
+					return { fallbackNote: `arXiv and Semantic Scholar were unavailable (${error.message}); these records are from OpenAlex.`, ...result };
+				} catch {
+					throw error;
+				}
 			}
-			return { fallbackNote: `arXiv was unavailable (${error.message}); these records are from Semantic Scholar.`, ...result };
 		}
 		throw error;
 	}
@@ -478,7 +509,7 @@ async function withArxivDoiFallback(
 	} catch (error) {
 		const arxivId = error instanceof Error ? /^OpenAlex has no work for doi:10\.48550\/arxiv\.(.+)$/i.exec(error.message)?.[1] : undefined;
 		if (!arxivId) throw error;
-		const result = await searchArxivWithFallback({ ...params, source: "arxiv", query: arxivId });
+		const result = await searchArxivWithFallback({ ...params, source: "arxiv", query: arxivId }, { allowOpenAlexFallback: false });
 		return { fallbackNote: `OpenAlex has no record of this arXiv DOI yet, so it was looked up on arXiv (${arxivId}).`, ...result };
 	}
 }

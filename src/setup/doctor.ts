@@ -1,16 +1,16 @@
 import { getUserName as getAlphaUserName, isLoggedIn as isAlphaLoggedIn } from "@companion-ai/alpha-hub/lib";
 import { getValidToken as getValidAlphaToken } from "@companion-ai/alpha-hub/lib/auth";
 
-import { ModelRuntime, SettingsManager } from "@earendil-works/pi-coding-agent";
-import { dirname } from "node:path";
+import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 
 import { verifyAlphaAuthStatus } from "../alpha-auth-status.js";
+import { openGlobalSettings } from "../pi/settings.js";
 import { formatPiWebAccessDoctorLines, getPiWebAccessStatus } from "../pi/web-access.js";
 import { PANDOC_FALLBACK_PATHS, resolveBrowser, resolveExecutable } from "../system/executables.js";
 import { findWindowsBash, validatePiInstallation, WINDOWS_BASH_MISSING_NOTICE } from "../pi/runtime.js";
 import { isTelemetryDisabled } from "../telemetry/posthog.js";
 import { printInfo, printPanel, printSection } from "../ui/terminal.js";
-import { getCurrentModelSpec } from "../model/commands.js";
+import { readCurrentModelSpec } from "../model/commands.js";
 import { buildModelStatusSnapshotFromRecords, getAvailableModelRecords, getSupportedModelRecords } from "../model/catalog.js";
 import { createModelRuntime, getModelsJsonPath } from "../model/registry.js";
 import { getConfiguredServiceTier } from "../model/service-tier.js";
@@ -62,7 +62,7 @@ export async function collectStatusSnapshot(options: DoctorOptions): Promise<Fey
 	const modelStatus = buildModelStatusSnapshotFromRecords(
 		await getSupportedModelRecords(options.authPath),
 		await getAvailableModelRecords(options.authPath),
-		getCurrentModelSpec(options.settingsPath),
+		await readCurrentModelSpec(options.settingsPath),
 	);
 
 	return {
@@ -124,7 +124,7 @@ export async function runStatus(options: DoctorOptions): Promise<void> {
 }
 
 export async function runDoctor(options: DoctorOptions): Promise<void> {
-	const settings = SettingsManager.create(options.workingDir, dirname(options.settingsPath), { projectTrusted: false });
+	const { settings } = await openGlobalSettings(options.settingsPath, { cwd: options.workingDir });
 	const modelRuntime = await createModelRuntime(options.authPath);
 	const supportedModels = await getSupportedModelRecords(options.authPath);
 	const modelStatus = await collectStatusSnapshot(options);

@@ -24,6 +24,18 @@ export function modelErrorHint(provider: string, error: string): string | undefi
 	if (/\b404\b|not found/i.test(error)) {
 		return `${provider} has no such model or endpoint. Check the model id with /model, and the provider's baseUrl if you set one in models.json.`;
 	}
+	if (/thinking\.type\.(disabled|enabled).{0,40}not supported/i.test(error)) {
+		return `This ${provider} model requires adaptive thinking. Raise /thinking to low or higher, or update the model entry in models.json.`;
+	}
+	if (/invalid effort level/i.test(error)) {
+		return `${provider} rejected the requested thinking effort level (your organization may cap it). Lower /thinking and retry.`;
+	}
+	if (/invalid signature in thinking block/i.test(error)) {
+		return `${provider} rejected a previous turn's thinking signature. Start a new session (/new) or switch back to the original model with /model.`;
+	}
+	if (/tool_choice.{0,60}not supported/i.test(error)) {
+		return `This ${provider} model does not support forced tool_choice. Retry with automatic tool selection or switch model with /model.`;
+	}
 	if (/refused to complete the request|stop_reason.{0,5}refusal/i.test(error)) {
 		return `The model declined this request. Rephrase it, or try another model with /model.`;
 	}

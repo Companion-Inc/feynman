@@ -54,6 +54,25 @@ test("package release budget accepts npm pack totalFiles metadata from older npm
 	assert.equal(result.status, 0, result.stderr);
 });
 
+test("package release budget accepts npm 12 package-keyed object metadata", () => {
+	const tempRoot = mkdtempSync(join(tmpdir(), "feynman-package-budget-npm12-"));
+	const packOutput = join(tempRoot, "pack.json");
+	writeFileSync(
+		packOutput,
+		`prepack lifecycle output\n${JSON.stringify({
+			"@companion-ai/feynman": {
+				filename: "companion-ai-feynman-0.5.76.tgz",
+				size: 224_931,
+				unpackedSize: 794_764,
+				entryCount: 110,
+			},
+		})}\n`,
+		"utf8",
+	);
+	const result = spawnSync(process.execPath, [verifier, packOutput], { encoding: "utf8" });
+	assert.equal(result.status, 0, result.stderr);
+});
+
 test("package release budget rejects compressed size and file-count regressions", () => {
 	for (const packMetadata of [
 		{

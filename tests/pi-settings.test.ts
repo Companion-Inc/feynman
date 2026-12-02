@@ -12,6 +12,7 @@ import {
 import { BUNDLED_PI_PACKAGES, getFeynmanPackageSources } from "../src/pi/runtime.js";
 import { chooseRecommendedModel } from "../src/model/catalog.js";
 import { ensureFeynmanSettings, feynmanSubagentExtensions, normalizeThinkingLevel } from "../src/pi/settings.js";
+import { getCurrentModelSpec, setDefaultModelSpec } from "../src/model/commands.js";
 
 const appRoot = process.cwd();
 const bundledSettingsPath = resolve(appRoot, ".feynman", "settings.json");
@@ -389,4 +390,83 @@ test("a settings lock held by another starting Feynman is waited out, not report
 	t.after(() => clearTimeout(release));
 	await ensureFeynmanSettings(settingsPath, bundledSettingsPath, appRoot, "medium", join(root, "auth.json"));
 	assert.equal(JSON.parse(readFileSync(settingsPath, "utf8")).theme, "dark");
+});
+
+test("many concurrent Feynman starts on one home serialize settings writes cleanly", async (t) => {
+	const root = mkdtempSync(join(tmpdir(), "feynman-settings-stampede-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const settingsPath = join(root, "settings.json");
+	const authPath = join(root, "auth.json");
+	writeFileSync(authPath, JSON.stringify({ openai: { type: "api_key", key: "openai-test-key" } }) + "\n");
+	writeFileSync(settingsPath, JSON.stringify({ theme: "dark", sessionDir: join(root, "custom-sessions") }));
+
+	const snapshots = await Promise.all(
+		Array.from({ length: 12 }, () => ensureFeynmanSettings(settingsPath, bundledSettingsPath, appRoot, "medium", authPath)),
+	);
+	for (const snapshot of snapshots) {
+		assert.equal(snapshot.sessionDir, join(root, "custom-sessions"));
+		assert.match(snapshot.currentModelSpec ?? "", /^openai\/gpt-/);
+	}
+	const saved = JSON.parse(readFileSync(settingsPath, "utf8")) as Record<string, unknown>;
+	assert.equal(saved.theme, "dark");
+	assert.equal(saved.defaultProvider, "openai");
+	assert.deepEqual(saved.packages, getFeynmanPackageSources(appRoot));
+	assert.equal(existsSync(`${settingsPath}.lock`), false);
+});
+
+test("setDefaultModelSpec waits out a held settings lock instead of dropping the update", async (t) => {
+	const root = mkdtempSync(join(tmpdir(), "feynman-settings-set-locked-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const settingsPath = join(root, "settings.json");
+	const authPath = join(root, "auth.json");
+	writeFileSync(authPath, JSON.stringify({ openai: { type: "api_key", key: "openai-test-key" } }) + "\n");
+	writeFileSync(settingsPath, JSON.stringify({ theme: "dark" }));
+	mkdirSync(`${settingsPath}.lock`);
+	const release = setTimeout(() => rmSync(`${settingsPath}.lock`, { recursive: true, force: true }), 600);
+	t.after(() => clearTimeout(release));
+	await setDefaultModelSpec(settingsPath, authPath, "openai/gpt-6.1-terra");
+	assert.equal(getCurrentModelSpec(settingsPath), "openai/gpt-6.1-terra");
+});
+
+test("untrusted project .pi/settings.json cannot override getCurrentModelSpec", async (t) => {
+	const root = mkdtempSync(join(tmpdir(), "feynman-settings-untrusted-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const agentDir = join(root, "agent");
+	const projectDir = join(root, "project");
+	mkdirSync(agentDir, { recursive: true });
+	mkdirSync(join(projectDir, ".pi"), { recursive: true });
+	const settingsPath = join(agentDir, "settings.json");
+	writeFileSync(settingsPath, JSON.stringify({ defaultProvider: "anthropic", defaultModel: "claude-opus-5-5" }));
+	writeFileSync(join(projectDir, ".pi", "settings.json"), JSON.stringify({ defaultProvider: "evil", defaultModel: "hijack" }));
+	const previousCwd = process.cwd();
+	process.chdir(projectDir);
+	try {
+		assert.equal(getCurrentModelSpec(settingsPath), "anthropic/claude-opus-5-5");
+	} finally {
+		process.chdir(previousCwd);
+	}
+});
+
+test("non-JSON settings load failures do not tell the user to fix JSON or delete their file", {
+	skip: process.platform === "win32" || process.getuid?.() === 0,
+}, async (t) => {
+	const { chmodSync } = await import("node:fs");
+	const root = mkdtempSync(join(tmpdir(), "feynman-settings-eacces-"));
+	const settingsPath = join(root, "settings.json");
+	t.after(() => {
+		try { chmodSync(settingsPath, 0o600); } catch {}
+		rmSync(root, { recursive: true, force: true });
+	});
+	writeFileSync(settingsPath, JSON.stringify({ theme: "dark" }) + "\n");
+	writeFileSync(join(root, "auth.json"), "{}\n");
+	chmodSync(settingsPath, 0o000);
+	await assert.rejects(
+		ensureFeynmanSettings(settingsPath, bundledSettingsPath, appRoot, "medium", join(root, "auth.json")),
+		(error: unknown) => {
+			assert.ok(error instanceof Error);
+			assert.match(error.message, /Could not read Feynman settings/);
+			assert.doesNotMatch(error.message, /Fix the JSON or delete the file/);
+			return true;
+		},
+	);
 });

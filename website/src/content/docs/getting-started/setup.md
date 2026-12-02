@@ -28,7 +28,7 @@ OAuth opens a browser to sign in. On a remote or headless machine where the brow
 
 Credentials are stored in `~/.feynman/agent/auth.json` with user-only file permissions. Setting the key in your shell or `.env` keeps it off disk.
 
-Once a provider is connected, setup picks the recommended research model from what you are signed in to, such as `openai/gpt-5.6-terra` or `anthropic/claude-opus-5-5`. If you already have a valid default, setup keeps it. To change it later:
+Once a provider is connected, setup picks the recommended research model from what you are signed in to, such as `openai/gpt-6.1-terra` or `anthropic/claude-opus-5-5`. If you already have a valid default, setup keeps it. To change it later:
 
 ```bash
 feynman model list

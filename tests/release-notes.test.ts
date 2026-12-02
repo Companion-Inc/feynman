@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { extractReleaseNotes, normalizeReleaseVersion } from "../scripts/lib/release-notes.mjs";
@@ -45,4 +46,37 @@ test("release-note extraction fails closed when the version section is missing",
 	);
 	assert.notEqual(result.status, 0);
 	assert.match(result.stderr, /RELEASES\.md has no section for v99\.99\.99/);
+});
+
+test("website package-stack docs match package.json runtime versions", () => {
+	const pkg = JSON.parse(readFileSync("package.json", "utf8")) as {
+		version: string;
+		dependencies: Record<string, string>;
+		peerDependencies: Record<string, string>;
+	};
+	const stackDoc = readFileSync("website/src/content/docs/reference/package-stack.md", "utf8");
+	const expected = [
+		`Feynman ${pkg.version}`,
+		`Pi ${pkg.peerDependencies["@earendil-works/pi-coding-agent"]}`,
+		`pi-subagents ${pkg.dependencies["pi-subagents"]}`,
+		`pi-web-access ${pkg.dependencies["pi-web-access"]}`,
+		`pi-docparser ${pkg.dependencies["pi-docparser"]}`,
+		`pi-btw ${pkg.dependencies["pi-btw"]}`,
+		`Alpha Hub ${pkg.dependencies["@companion-ai/alpha-hub"]}`,
+	];
+	for (const snippet of expected) {
+		assert.ok(stackDoc.includes(snippet), `package-stack.md is missing "${snippet}"`);
+	}
+});
+
+test("RELEASES.md and website release notes list the same latest release headings", () => {
+	const headings = (filePath: string) =>
+		readFileSync(filePath, "utf8")
+			.split(/\r?\n/)
+			.filter((line) => /^## (?:Unreleased|v\d+\.\d+\.\d+)/.test(line))
+			.slice(0, 10);
+	assert.deepEqual(
+		headings("website/src/content/docs/reference/releases.md"),
+		headings("RELEASES.md"),
+	);
 });

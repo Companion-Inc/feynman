@@ -27,6 +27,7 @@ import {
 
 // tests/isolate-tmpdir.ts turns telemetry off for spawned CLIs; these tests stub the network.
 delete process.env.FEYNMAN_TELEMETRY;
+delete process.env.DO_NOT_TRACK;
 
 test("resolvePostHogTelemetryConfig defaults to the Feynman PostHog project", () => {
 	const home = mkdtempSync(join(tmpdir(), "feynman-telemetry-home-"));

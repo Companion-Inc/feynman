@@ -15,7 +15,9 @@ function runWithoutModel(args: string[], authJson?: string) {
 			mkdirSync(join(home, ".feynman", "agent"), { recursive: true });
 			writeFileSync(join(home, ".feynman", "agent", "auth.json"), authJson);
 		}
-		const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/_API_KEY$|_TOKEN$/.test(key)));
+		const env = Object.fromEntries(
+			Object.entries(process.env).filter(([key]) => !/_API_KEY$|_TOKEN$/.test(key) && key !== "DO_NOT_TRACK"),
+		);
 		const result = spawnSync(process.execPath, ["--import", "tsx", "src/index.ts", ...args], {
 			cwd: process.cwd(),
 			encoding: "utf8",
@@ -110,7 +112,9 @@ test("a no-model exit is reported to telemetry as a deliberate exit, not a crash
 	const port = (server.address() as { port: number }).port;
 	const home = mkdtempSync(join(tmpdir(), "feynman-first-run-telemetry-"));
 	try {
-		const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/_API_KEY$|_TOKEN$/.test(key)));
+		const env = Object.fromEntries(
+			Object.entries(process.env).filter(([key]) => !/_API_KEY$|_TOKEN$/.test(key) && key !== "DO_NOT_TRACK"),
+		);
 		const { spawn } = await import("node:child_process");
 		const child = spawn(process.execPath, ["--import", "tsx", "src/index.ts", "-p", "hi"], {
 			cwd: process.cwd(),

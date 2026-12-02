@@ -35,7 +35,11 @@ if (
 }
 
 const parsed = parseJsonSuffix(readFileSync(packOutputPath, "utf8"));
-const entries = Array.isArray(parsed) ? parsed : [parsed];
+const entries = Array.isArray(parsed)
+	? parsed
+	: parsed && typeof parsed === "object" && !("size" in parsed) && !("unpackedSize" in parsed)
+		? Object.values(parsed)
+		: [parsed];
 if (entries.length !== 1 || typeof entries[0] !== "object" || entries[0] === null) {
 	fail(`expected exactly one packed artifact, found ${entries.length}`);
 }
