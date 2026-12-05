@@ -333,7 +333,7 @@ test("chooseRecommendedModel prefers OpenCode Go Kimi when OpenCode Go is the au
 
 		const recommendation = await chooseRecommendedModel(authPath);
 
-		assert.equal(recommendation?.spec, "opencode-go/kimi-k2.7-code");
+		assert.equal(recommendation?.spec, "opencode-go/kimi-k3");
 	});
 });
 

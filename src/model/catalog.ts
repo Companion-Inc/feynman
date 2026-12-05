@@ -123,6 +123,7 @@ const RESEARCH_MODEL_FAMILY_PREFERENCES: ResearchModelPreference[] = [
 const RESEARCH_MODEL_FALLBACK_PREFERENCES: ResearchModelPreference[] = [
 	exactResearchModel("opencode/kimi-k2.7-code", "good OpenCode Zen fallback for coding and research work"),
 	exactResearchModel("opencode/minimax-m2.7", "good OpenCode Zen fallback for source-heavy research work"),
+	exactResearchModel("opencode-go/kimi-k3", "recommended OpenCode Go model for coding and research work"),
 	exactResearchModel("opencode-go/kimi-k2.7-code", "recommended OpenCode Go model for coding and research work"),
 	exactResearchModel("opencode-go/minimax-m3", "good OpenCode Go fallback for source-heavy research work"),
 	exactResearchModel("opencode-go/qwen3.7-max", "good OpenCode Go fallback for source-heavy research work"),
