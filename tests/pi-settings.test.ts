@@ -291,7 +291,7 @@ test("ensureFeynmanSettings seeds OpenCode Go Kimi as the preferred OpenCode Go 
 		defaultModel?: string;
 	};
 	assert.equal(settings.defaultProvider, "opencode-go");
-	assert.equal(settings.defaultModel, "kimi-k2.7-code");
+	assert.equal(settings.defaultModel, "kimi-k3");
 });
 
 test("ensureFeynmanSettings keeps settings another process saves while it discovers models", async (t) => {

@@ -7,28 +7,17 @@ import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 
 // Advisories that cannot be fixed here, with why and what removes each.
-// Pi 1.7.0 and pi-mcp 1.7.0 pin cross-spawn 7.0.6 exactly, so npm hoists that
-// copy and the MCP SDK's ^7.0.5 dedupes onto it. Pi 1.7.0 also pins minimatch
-// 11.0.3 exactly. `dependents` keeps each copy allowed only while Pi's pin is
-// why it is installed. Remove once Pi releases with cross-spawn >= 7.1.0 and
-// minimatch >= 11.0.8.
-const PINNED_CROSS_SPAWN = {
-	reason: "cross-spawn 7.0.6 pinned by Pi 1.7.0",
-	nodes: /(^|\/)node_modules\/(@earendil-works\/pi-(coding-agent|mcp)\/node_modules\/)?cross-spawn$/,
-	dependents: /(^|\/)node_modules\/(@earendil-works\/pi-(coding-agent|mcp)|@modelcontextprotocol\/sdk)$/,
-	requires: /(^|\/)node_modules\/@earendil-works\/pi-(coding-agent|mcp)$/,
-};
+// Pi 1.8.0 pins minimatch 11.0.9 exactly. `dependents` keeps this copy allowed
+// only while Pi's pin is why it is installed. Remove once Pi releases with
+// minimatch >= 11.0.10.
 const PINNED_MINIMATCH = {
-	reason: "minimatch 11.0.3 pinned by Pi 1.7.0",
+	reason: "minimatch 11.0.9 pinned by Pi 1.8.0",
 	nodes: /(^|\/)node_modules\/(@earendil-works\/pi-coding-agent\/node_modules\/)?minimatch$/,
 	dependents: /(^|\/)node_modules\/@earendil-works\/pi-coding-agent$/,
 	requires: /(^|\/)node_modules\/@earendil-works\/pi-coding-agent$/,
 };
 const ALLOWED_ADVISORIES = {
-	"GHSA-ghv9-86vm-4v8m": PINNED_CROSS_SPAWN,
-	"GHSA-cf2h-pxjq-68xw": PINNED_MINIMATCH,
-	"GHSA-c859-jr93-m5j4": PINNED_MINIMATCH,
-	"GHSA-hqmv-qgp3-jx75": PINNED_MINIMATCH,
+	"GHSA-3924-r96c-gp9w": PINNED_MINIMATCH,
 };
 
 // Run npm inside the target prefix directory so `npm audit` and `npm query`

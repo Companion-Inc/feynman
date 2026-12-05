@@ -7,6 +7,11 @@ order: 4
 
 This page summarizes what changed in recent Feynman releases. GitHub releases use the same version-specific notes from the repository `RELEASES.md` file.
 
+## v0.5.78 - 2026-12-05
+
+- **Pi 1.8.0 and security audit updates.** Moves Pi and its sibling packages (including the new `@earendil-works/pi-schema` package) to 1.8.0 (`cross-spawn` 7.1.2, `minimatch` 11.0.9), clearing all `cross-spawn` advisories (`GHSA-ghv9-86vm-4v8m`, `GHSA-m6qr-m48x-3xhh`, `GHSA-w3gc-668g-rf8f`) and the prior `minimatch` advisories (`GHSA-cf2h-pxjq-68xw`, `GHSA-c859-jr93-m5j4`, `GHSA-hqmv-qgp3-jx75`), while scoping low-severity [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w) strictly to Pi 1.8.0's pinned `minimatch` 11.0.9 until Pi moves to 11.0.10+. Adds stateless MCP `2026-07-28` support, `mcp.json` schema validation, `pi.appendUsage()`, unloaded `llama.cpp` models in `/model`, automatic retries for Bedrock throttling and `upstream_error` SSE failures, and fixes for DeepSeek prompt caching, Groq optional tool arguments, Gemini 3+ thought signatures, repeated OAuth `/login` state mismatches, and Windows Git Bash command transport. Updates OpenCode Go's recommended default to `kimi-k3`.
+- **pi-btw 0.9.0.** Updates `/btw` side conversations to 0.9.0.
+
 ## v0.5.77 - 2026-12-01
 
 - **Complete concurrent settings lock handling, accurate error messages, and untrusted-project isolation.** Concurrent `feynman` launches now wait out held settings locks across reads, writes (`flush`), `sessionDir`, `feynman status`, `feynman model set`, `feynman packages`, and `feynman doctor`, and serialize non-Pi settings edits under Pi's settings lock with atomic writes instead of racing unlocked `writeFileSync`. Non-JSON settings failures (`ELOCKED`, `EPERM`, `EACCES`) now report the actual lock or permission cause instead of advising users to fix JSON or delete their settings file, and untrusted project `.pi/settings.json` files can no longer override Feynman's global `sessionDir` or default model lookup.
