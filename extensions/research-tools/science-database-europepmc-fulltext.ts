@@ -1,84 +1,32 @@
-export type EuropePmcFullTextSearchParams = { limit?: number; query: string };
-
 import { XMLParser } from "fast-xml-parser";
 
 import { jatsAttribute, jatsChildren, jatsDescendants, jatsNodes, jatsText, parseOrderedJats } from "./jats-text.js";
+import {
+	cleanQuery, listValue, numberValue, parseRetryAfterMs, recordValue, safeLimit,
+	scalarString, SCIENCE_DB_SCHEMA, SCIENCE_DB_USER_AGENT, sleep, truncateText, withTimeout,
+} from "./science-database-utils.js";
 
-const DEFAULT_LIMIT = 2;
-const MAX_LIMIT = 5;
+export type EuropePmcFullTextSearchParams = { limit?: number; query: string };
+type InputId = { inputId: string; type: "pmcid" | "pmid" | "unknown" };
+
 const REQUEST_TIMEOUT_MS = 30_000;
 const DEADLINE_MS = 40_000;
 const EUROPE_PMC_REST_BASE = "https://www.ebi.ac.uk/europepmc/webservices/rest";
 const EUROPE_PMC_DOCS = "https://europepmc.org/RestfulWebService";
-const SECTION_TEXT_SNIPPET_CHARS = 1_200;
-const ABSTRACT_SNIPPET_CHARS = 2_000;
-const MAX_SECTIONS_RETURNED = 10;
-const MAX_CAPTIONS_RETURNED = 8;
 const RETRY_STATUSES = new Set([429, 500, 502, 503, 504]);
+const xmlParser = new XMLParser({ ignoreAttributes: false, removeNSPrefix: true });
+const IMRAD_BY_TYPE: Record<string, string> = { conclusion: "conclusion", conclusions: "conclusion", discussion: "discussion", intro: "introduction", introduction: "introduction", methods: "methods", results: "results" };
+const IMRAD_BY_TITLE: Array<[RegExp, string]> = [
+	[/^(introduction|background)\b/, "introduction"],
+	[/^(materials?\s+and\s+methods?|methods?|methodology|experimental procedures?|online methods)\b/, "methods"],
+	[/^results?\s+and\s+discussion\b/, "results_and_discussion"],
+	[/^(results?|findings)\b/, "results"],
+	[/^discussion\b/, "discussion"],
+	[/^(conclusions?|summary)\b/, "conclusion"],
+];
 
-const xmlParser = new XMLParser({
-	ignoreAttributes: false,
-	removeNSPrefix: true,
-});
-
-type InputId = { inputId: string; type: "pmcid" | "pmid" | "unknown" };
-
-export function isEuropePmcFullTextQuery(query: string): boolean {
-	const clean = query.trim();
-	if (/^(?:fulltext|full-text|jats|sections)(?::|\s+)/i.test(clean)) return true;
-	if (/^PMC\d+$/i.test(clean)) return true;
-	if (/^pmcid\s*:\s*(?:PMC)?\d+$/i.test(clean)) return true;
-	if (/^pmid\s*:\s*\d+$/i.test(clean)) return true;
-	return false;
-}
-
-function recordValue(value: unknown): Record<string, unknown> {
-	return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
-}
-
-function arrayValue(value: unknown): unknown[] {
-	if (value === undefined || value === null) return [];
-	return Array.isArray(value) ? value : [value];
-}
-
-function stringValue(value: unknown): string | undefined {
-	if (typeof value === "string" && value.trim()) return value.trim();
-	if (typeof value === "number" && Number.isFinite(value)) return String(value);
-	return undefined;
-}
-
-function numberValue(value: unknown): number | undefined {
-	if (typeof value === "number" && Number.isFinite(value)) return value;
-	if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) return Number(value);
-	return undefined;
-}
-
-function safeLimit(value: number | undefined): number {
-	if (!Number.isFinite(value) || value === undefined) return DEFAULT_LIMIT;
-	return Math.max(1, Math.min(Math.floor(value), MAX_LIMIT));
-}
-
-function truncateText(value: string | undefined, limit: number): string | undefined {
-	if (!value) return undefined;
-	const clean = value.replace(/\s+/g, " ").trim();
-	return clean.length > limit ? `${clean.slice(0, limit).trimEnd()}...` : clean;
-}
-
-function stripPrefix(query: string): string {
-	return query.replace(/^(?:fulltext|full-text|jats|sections)(?::|\s+)\s*/i, "").trim();
-}
-
-function queryOptions(query: string): Record<string, string> {
-	const options: Record<string, string> = {};
-	for (const match of query.matchAll(/(?:^|\s)([a-zA-Z_][\w-]*)=([^\s]+)/g)) {
-		options[match[1]!.toLowerCase()] = match[2]!;
-	}
-	return options;
-}
-
-function removeOptions(query: string): string {
-	return query.replace(/(?:^|\s)[a-zA-Z_][\w-]*=[^\s]+/g, " ").replace(/\s+/g, " ").trim();
-}
+export const isEuropePmcFullTextQuery = (query: string): boolean =>
+	/^(?:(?:fulltext|full-text|jats|sections)(?::|\s+)|PMC\d+$|pmcid\s*:\s*(?:PMC)?\d+$|pmid\s*:\s*\d+$)/i.test(query.trim());
 
 function normalizeInputId(raw: string): InputId | undefined {
 	const trimmed = raw.trim();
@@ -86,400 +34,165 @@ function normalizeInputId(raw: string): InputId | undefined {
 	try {
 		const url = new URL(trimmed);
 		const parts = url.pathname.split("/").filter(Boolean);
-		if (/^(?:www\.)?ncbi\.nlm\.nih\.gov$/i.test(url.hostname) && parts[0] === "pmc" && parts[1] === "articles" && parts[2]) {
-			return normalizeInputId(parts[2]);
-		}
-		if (/^pmc\.ncbi\.nlm\.nih\.gov$/i.test(url.hostname) && parts[0] === "articles" && parts[1]) {
-			return normalizeInputId(parts[1]);
-		}
-		if (/^(?:www\.)?europepmc\.org$/i.test(url.hostname)) {
-			if (parts[0] === "articles" && parts[1]) return normalizeInputId(parts[1]);
-			if (parts[0] === "article" && parts[2]) return normalizeInputId(parts[2]);
-		}
-	} catch {
-		// Not a URL; continue with plain ID normalization.
-	}
-	const clean = raw
-		.trim()
-		.replace(/^pmcid\s*:\s*/i, "")
-		.replace(/^pmid\s*:\s*/i, "")
-		.replace(/^https?:\/\/(?:www\.)?ncbi\.nlm\.nih\.gov\/pmc\/articles\//i, "")
-		.replace(/^https?:\/\/pmc\.ncbi\.nlm\.nih\.gov\/articles\//i, "")
-		.replace(/^https?:\/\/europepmc\.org\/articles\//i, "")
+		const extracted =
+			/^(?:www\.)?ncbi\.nlm\.nih\.gov$/i.test(url.hostname) && parts[0] === "pmc" && parts[1] === "articles" ? parts[2]
+				: /^pmc\.ncbi\.nlm\.nih\.gov$/i.test(url.hostname) && parts[0] === "articles" ? parts[1]
+					: /^(?:www\.)?europepmc\.org$/i.test(url.hostname) ? (parts[0] === "articles" ? parts[1] : parts[0] === "article" ? parts[2] : undefined)
+						: undefined;
+		if (extracted) return normalizeInputId(extracted);
+	} catch {}
+	const clean = trimmed
+		.replace(/^(?:pmcid|pmid)\s*:\s*/i, "")
+		.replace(/^https?:\/\/(?:(?:www\.)?ncbi\.nlm\.nih\.gov\/pmc|pmc\.ncbi\.nlm\.nih\.gov|europepmc\.org)\/articles\//i, "")
 		.replace(/[/?#].*$/, "");
 	if (/^PMC\d+$/i.test(clean)) return { inputId: clean.toUpperCase(), type: "pmcid" };
 	if (/^\d+$/.test(clean)) return { inputId: clean, type: "pmid" };
-	return { inputId: raw.trim(), type: "unknown" };
+	return { inputId: trimmed, type: "unknown" };
 }
 
 function parseInputIds(query: string, limit: number): InputId[] {
-	const raw = stripPrefix(query);
-	const options = queryOptions(raw);
-	const tokens = [
-		options.pmcid,
-		options.pmid,
-		...removeOptions(raw).split(/[\s,;]+/),
-	].filter((value): value is string => Boolean(value));
-	const ids: InputId[] = [];
+	const raw = query.replace(/^(?:fulltext|full-text|jats|sections)(?::|\s+)\s*/i, "").trim();
+	const options: Record<string, string> = {};
+	for (const m of raw.matchAll(/(?:^|\s)([a-zA-Z_][\w-]*)=([^\s]+)/g)) options[m[1]!.toLowerCase()] = m[2]!;
+	const rest = raw.replace(/(?:^|\s)[a-zA-Z_][\w-]*=[^\s]+/g, " ").replace(/\s+/g, " ").trim();
 	const seen = new Set<string>();
-	for (const token of tokens) {
-		const normalized = normalizeInputId(token);
-		if (!normalized) continue;
-		const key = `${normalized.type}:${normalized.inputId}`;
-		if (seen.has(key)) continue;
-		seen.add(key);
-		ids.push(normalized);
+	const ids: InputId[] = [];
+	for (const token of [options.pmcid, options.pmid, ...rest.split(/[\s,;]+/)].filter((v): v is string => Boolean(v))) {
+		const n = normalizeInputId(token);
+		if (!n || seen.has(`${n.type}:${n.inputId}`)) continue;
+		seen.add(`${n.type}:${n.inputId}`);
+		ids.push(n);
 		if (ids.length >= limit) break;
 	}
 	if (!ids.length) throw new Error("Europe PMC full-text lookup requires PMCID or PMID input, for example fulltext:PMC5815332.");
 	return ids;
 }
 
-function retryDelayMs(response: Response | undefined, attempt: number): number {
-	const retryAfter = response?.headers.get("retry-after");
-	const retrySeconds = retryAfter ? Number(retryAfter) : undefined;
-	if (retrySeconds && Number.isFinite(retrySeconds)) return Math.min(retrySeconds * 1000, 10_000);
-	return Math.min(2 ** attempt * 1000, 10_000);
-}
-
-async function fetchWithRetry(url: URL, init: RequestInit): Promise<Response> {
+async function fetchWithRetry(url: URL, accept: string): Promise<Response> {
 	for (let attempt = 0; attempt <= 1; attempt += 1) {
-		const controller = new AbortController();
-		const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 		try {
-			const response = await fetch(url, { ...init, signal: controller.signal });
-			if (attempt < 1 && RETRY_STATUSES.has(response.status)) {
-				await new Promise((resolve) => setTimeout(resolve, retryDelayMs(response, attempt + 1)));
+			const res = await withTimeout(REQUEST_TIMEOUT_MS, (signal) => fetch(url, { headers: { accept, "user-agent": SCIENCE_DB_USER_AGENT }, signal }));
+			if (attempt < 1 && RETRY_STATUSES.has(res.status)) {
+				await sleep(Math.min(parseRetryAfterMs(res.headers.get("retry-after")) ?? 2 ** (attempt + 1) * 1000, 10_000));
 				continue;
 			}
-			return response;
+			return res;
 		} catch (error) {
 			if (attempt >= 1) throw error;
-			await new Promise((resolve) => setTimeout(resolve, retryDelayMs(undefined, attempt + 1)));
-		} finally {
-			clearTimeout(timeout);
+			await sleep(Math.min(2 ** (attempt + 1) * 1000, 10_000));
 		}
 	}
 	throw new Error("Europe PMC request failed before a response was available.");
 }
 
-async function fetchJson(url: URL): Promise<Record<string, unknown>> {
-	const response = await fetchWithRetry(url, {
-		headers: {
-			accept: "application/json",
-			"user-agent": "feynman-science-database-search/1.0 (https://github.com/Companion-Inc/feynman)",
-		},
-	});
-	if (!response.ok) throw new Error(`Europe PMC request failed: ${response.status} ${response.statusText}`);
-	return recordValue(await response.json());
-}
-
-async function fetchText(url: URL): Promise<{ status: number; text?: string }> {
-	const response = await fetchWithRetry(url, {
-		headers: {
-			accept: "application/xml,text/xml,*/*",
-			"user-agent": "feynman-science-database-search/1.0 (https://github.com/Companion-Inc/feynman)",
-		},
-	});
-	if (response.status === 404) return { status: 404 };
-	if (!response.ok) throw new Error(`Europe PMC fullTextXML request failed: ${response.status} ${response.statusText}`);
-	return { status: response.status, text: await response.text() };
-}
-
-function flagValue(value: unknown): boolean {
-	return String(value ?? "").trim().toUpperCase() === "Y";
-}
-
-function articleUrl(source: string | undefined, id: string | undefined, pmcid: string | undefined): string | undefined {
-	if (pmcid) return `https://europepmc.org/articles/${encodeURIComponent(pmcid)}`;
-	if (source && id) return `https://europepmc.org/article/${encodeURIComponent(source)}/${encodeURIComponent(id)}`;
-	return undefined;
-}
-
-async function availabilityFor(input: InputId): Promise<{ endpoint: string; record: Record<string, unknown> }> {
-	const url = new URL(`${EUROPE_PMC_REST_BASE}/search`);
-	url.searchParams.set("query", input.type === "pmid" ? `EXT_ID:${input.inputId} AND SRC:MED` : `PMCID:${input.inputId}`);
-	url.searchParams.set("format", "json");
-	url.searchParams.set("resultType", "core");
-	url.searchParams.set("pageSize", "1");
-	const payload = await fetchJson(url);
-	const hit = recordValue(arrayValue(recordValue(payload.resultList).result)[0]);
-	const pmid = stringValue(hit.pmid) ?? stringValue(hit.id);
-	const pmcid = stringValue(hit.pmcid)?.toUpperCase();
-	const exact = input.type === "pmid" ? pmid === input.inputId : pmcid === input.inputId;
-	if (!exact) {
-		return {
-			endpoint: url.toString(),
-			record: {
-				inputId: input.inputId,
-				inputIdType: input.type,
-				found: false,
-				fullTextAvailable: false,
-				fullTextStatus: "not_found",
-				detail: "ID did not resolve via the Europe PMC search endpoint.",
-			},
-		};
-	}
-	const source = stringValue(hit.source);
-	const id = stringValue(hit.id);
-	return {
-		endpoint: url.toString(),
-		record: {
-			inputId: input.inputId,
-			inputIdType: input.type,
-			found: true,
-			id,
-			source,
-			pmid,
-			pmcid,
-			doi: stringValue(hit.doi),
-			title: stringValue(hit.title),
-			authors: stringValue(hit.authorString),
-			journal: stringValue(hit.journalTitle) ?? stringValue(recordValue(recordValue(hit.journalInfo).journal).title),
-			publicationYear: numberValue(hit.pubYear),
-			isOpenAccess: flagValue(hit.isOpenAccess),
-			inEuropePmc: flagValue(hit.inEPMC),
-			inPmc: flagValue(hit.inPMC),
-			license: stringValue(hit.license),
-			citedByCount: numberValue(hit.citedByCount),
-			abstract: truncateText(stringValue(hit.abstractText), ABSTRACT_SNIPPET_CHARS),
-			url: articleUrl(source, id, pmcid),
-		},
-	};
-}
+const unavailable = (endpoints: string[], base: Record<string, unknown>, fullTextStatus: string, detail: string) => ({
+	endpoints, result: { ...base, fullTextAvailable: false, fullTextStatus, detail },
+});
 
 function findFirst(value: unknown, key: string): unknown {
 	const record = recordValue(value);
 	if (Object.prototype.hasOwnProperty.call(record, key)) return record[key];
 	for (const item of Object.values(record)) {
-		if (Array.isArray(item)) {
-			for (const child of item) {
-				const found = findFirst(child, key);
-				if (found !== undefined) return found;
-			}
-			continue;
-		}
-		if (item && typeof item === "object") {
-			const found = findFirst(item, key);
-			if (found !== undefined) return found;
+		for (const child of Array.isArray(item) ? item : [item]) {
+			if (child && typeof child === "object") { const found = findFirst(child, key); if (found !== undefined) return found; }
 		}
 	}
 	return undefined;
 }
 
-function collectNodes(value: unknown, key: string, out: unknown[] = []): unknown[] {
-	const record = recordValue(value);
-	for (const [childKey, childValue] of Object.entries(record)) {
-		if (childKey === key) out.push(...arrayValue(childValue));
-		if (Array.isArray(childValue)) childValue.forEach((item) => collectNodes(item, key, out));
-		else if (childValue && typeof childValue === "object") collectNodes(childValue, key, out);
-	}
-	return out;
-}
-
-function countRefs(value: unknown, parentKey?: string): number {
-	const record = recordValue(value);
+function countTags(value: unknown, targetKey: string, parentKey?: string, requiredParent?: string): number {
 	let total = 0;
-	for (const [key, childValue] of Object.entries(record)) {
-		if (key === "ref" && parentKey === "ref-list") total += arrayValue(childValue).length;
-		for (const child of arrayValue(childValue)) {
-			if (child && typeof child === "object") total += countRefs(child, key);
-		}
+	for (const [key, childValue] of Object.entries(recordValue(value))) {
+		const children = listValue(childValue);
+		if (key === targetKey && (!requiredParent || parentKey === requiredParent)) total += children.length;
+		for (const child of children) if (child && typeof child === "object") total += countTags(child, targetKey, key, requiredParent);
 	}
 	return total;
 }
 
-function classifySection(title: string | undefined, secType: string | undefined): string {
-	const byType: Record<string, string> = {
-		conclusion: "conclusion",
-		conclusions: "conclusion",
-		discussion: "discussion",
-		intro: "introduction",
-		introduction: "introduction",
-		methods: "methods",
-		results: "results",
-	};
-	const typeMatch = secType ? byType[secType.trim().toLowerCase()] : undefined;
-	if (typeMatch) return typeMatch;
-	const normalized = (title ?? "").trim().toLowerCase().replace(/^[0-9ivx]+[.):\s]+/, "");
-	if (/^(introduction|background)\b/.test(normalized)) return "introduction";
-	if (/^(materials?\s+and\s+methods?|methods?|methodology|experimental procedures?|online methods)\b/.test(normalized)) return "methods";
-	if (/^results?\s+and\s+discussion\b/.test(normalized)) return "results_and_discussion";
-	if (/^(results?|findings)\b/.test(normalized)) return "results";
-	if (/^discussion\b/.test(normalized)) return "discussion";
-	if (/^(conclusions?|summary)\b/.test(normalized)) return "conclusion";
-	return "other";
-}
-
 function parseJats(xml: string): Record<string, unknown> {
-	const parsed = recordValue(xmlParser.parse(xml));
-	const article = recordValue(parsed.article);
-	const body = recordValue(findFirst(article, "body"));
-	const sectionNodes = arrayValue(body.sec);
+	const article = recordValue(recordValue(xmlParser.parse(xml)).article);
+	const sectionNodes = listValue(recordValue(findFirst(article, "body")).sec);
 	const orderedArticle = jatsChildren(parseOrderedJats(xml), "article")[0];
-	const orderedBody = jatsDescendants(orderedArticle, "body")[0];
-	const orderedSections = jatsChildren(orderedBody, "sec");
-	const orderedFigures = jatsNodes(orderedArticle, "fig");
-	const orderedTables = jatsNodes(orderedArticle, "table-wrap");
+	const orderedSections = jatsChildren(jatsDescendants(orderedArticle, "body")[0], "sec");
 	const sections = sectionNodes.map((section, index) => {
-		const record = recordValue(section);
+		const secType = scalarString(recordValue(section)["@_sec-type"]);
 		const title = truncateText(jatsText(jatsChildren(orderedSections[index], "title")[0]), 240);
 		const text = jatsText(orderedSections[index], new Set(["fig", "table-wrap", "ref-list"]));
-		return {
-			index,
-			title,
-			secType: stringValue(record["@_sec-type"]),
-			imrad: classifySection(title, stringValue(record["@_sec-type"])),
-			charCount: text.length,
-			textSnippet: truncateText(text, SECTION_TEXT_SNIPPET_CHARS),
-		};
+		const imrad = (secType && IMRAD_BY_TYPE[secType.trim().toLowerCase()]) || IMRAD_BY_TITLE.find(([p]) => p.test((title ?? "").trim().toLowerCase().replace(/^[0-9ivx]+[.):\s]+/, "")))?.[1] || "other";
+		return { index, title, secType, imrad, charCount: text.length, textSnippet: truncateText(text, 1_200) };
 	});
-	const figureCaptions = orderedFigures.slice(0, MAX_CAPTIONS_RETURNED).map((node) => {
-		const children = jatsChildren(node, "fig")[0];
-		return {
-			id: jatsAttribute(node, "id"),
-			label: truncateText(jatsText(jatsChildren(children, "label")[0]), 80),
-			caption: truncateText(jatsText(jatsChildren(children, "caption")[0]), 600),
-		};
-	});
-	const tableCaptions = orderedTables.slice(0, MAX_CAPTIONS_RETURNED).map((node) => {
-		const children = jatsChildren(node, "table-wrap")[0];
-		return {
-			id: jatsAttribute(node, "id"),
-			label: truncateText(jatsText(jatsChildren(children, "label")[0]), 80),
-			caption: truncateText(jatsText(jatsChildren(children, "caption")[0]), 600),
-		};
-	});
-	const abstract = truncateText(jatsText(jatsDescendants(orderedArticle, "abstract")[0]), ABSTRACT_SNIPPET_CHARS);
+	const captions = (tag: "fig" | "table-wrap") =>
+		jatsNodes(orderedArticle, tag).slice(0, 8).map((node) => {
+			const children = jatsChildren(node, tag)[0];
+			return { id: jatsAttribute(node, "id"), label: truncateText(jatsText(jatsChildren(children, "label")[0]), 80), caption: truncateText(jatsText(jatsChildren(children, "caption")[0]), 600) };
+		});
 	return {
 		title: truncateText(jatsText(jatsDescendants(orderedArticle, "article-title")[0]), 500),
-		abstract,
+		abstract: truncateText(jatsText(jatsDescendants(orderedArticle, "abstract")[0]), 2_000),
 		sectionCount: sections.length,
-		sectionInventory: sections.map((section) => ({
-			index: section.index,
-			title: section.title,
-			imrad: section.imrad,
-			charCount: section.charCount,
-		})),
-		sections: sections.slice(0, MAX_SECTIONS_RETURNED),
-		figureCaptions,
-		tableCaptions,
-		nFigures: collectNodes(article, "fig").length,
-		nTables: collectNodes(article, "table-wrap").length,
-		nReferences: countRefs(article),
+		sectionInventory: sections.map(({ index, title, imrad, charCount }) => ({ index, title, imrad, charCount })),
+		sections: sections.slice(0, 10),
+		figureCaptions: captions("fig"),
+		tableCaptions: captions("table-wrap"),
+		nFigures: countTags(article, "fig"),
+		nTables: countTags(article, "table-wrap"),
+		nReferences: countTags(article, "ref", undefined, "ref-list"),
 	};
 }
 
 async function fetchArticle(input: InputId, deadlineMs: number): Promise<{ endpoints: string[]; result: Record<string, unknown> }> {
 	if (input.type === "unknown") {
-		return {
-			endpoints: [],
-			result: {
-				inputId: input.inputId,
-				inputIdType: "unknown",
-				found: false,
-				fullTextAvailable: false,
-				fullTextStatus: "invalid_id",
-				detail: "Unrecognized ID format. Expected a PMID, PMCID, or supported PubMed Central/Europe PMC URL.",
-			},
-		};
+		return unavailable([], { inputId: input.inputId, inputIdType: "unknown", found: false }, "invalid_id", "Unrecognized ID format. Expected a PMID, PMCID, or supported PubMed Central/Europe PMC URL.");
 	}
-	const availability = await availabilityFor(input);
-	const result = { ...availability.record };
-	const pmcid = stringValue(result.pmcid);
-	if (!result.found) return { endpoints: [availability.endpoint], result };
-	if (!result.isOpenAccess) {
-		return {
-			endpoints: [availability.endpoint],
-			result: {
-				...result,
-				fullTextAvailable: false,
-				fullTextStatus: "not_open_access",
-				detail: "isOpenAccess=N: not in the Europe PMC open-access full-text subset.",
-			},
-		};
+	const searchUrl = new URL(`${EUROPE_PMC_REST_BASE}/search`);
+	searchUrl.search = new URLSearchParams({ query: input.type === "pmid" ? `EXT_ID:${input.inputId} AND SRC:MED` : `PMCID:${input.inputId}`, format: "json", resultType: "core", pageSize: "1" }).toString();
+	const searchRes = await fetchWithRetry(searchUrl, "application/json");
+	if (!searchRes.ok) throw new Error(`Europe PMC request failed: ${searchRes.status} ${searchRes.statusText}`);
+	const hit = recordValue(listValue(recordValue(recordValue(await searchRes.json()).resultList).result)[0]);
+	const pmid = scalarString(hit.pmid) ?? scalarString(hit.id);
+	const pmcid = scalarString(hit.pmcid)?.toUpperCase();
+	if ((input.type === "pmid" ? pmid : pmcid) !== input.inputId) {
+		return unavailable([searchUrl.toString()], { inputId: input.inputId, inputIdType: input.type, found: false }, "not_found", "ID did not resolve via the Europe PMC search endpoint.");
 	}
-	if (!pmcid) {
-		return {
-			endpoints: [availability.endpoint],
-			result: {
-				...result,
-				fullTextAvailable: false,
-				fullTextStatus: "no_pmcid",
-				detail: "No PMCID assigned; fullTextXML requires a PMCID.",
-			},
-		};
-	}
-	if (Date.now() >= deadlineMs) {
-		return {
-			endpoints: [availability.endpoint],
-			result: {
-				...result,
-				fullTextAvailable: false,
-				fullTextStatus: "not_processed",
-				detail: "Deadline elapsed before fullTextXML fetch; retry with fewer IDs.",
-			},
-		};
-	}
+	const source = scalarString(hit.source);
+	const id = scalarString(hit.id);
+	const flag = (v: unknown) => String(v ?? "").trim().toUpperCase() === "Y";
+	const result: Record<string, unknown> = {
+		inputId: input.inputId, inputIdType: input.type, found: true, id, source, pmid, pmcid,
+		doi: scalarString(hit.doi), title: scalarString(hit.title), authors: scalarString(hit.authorString),
+		journal: scalarString(hit.journalTitle) ?? scalarString(recordValue(recordValue(hit.journalInfo).journal).title),
+		publicationYear: numberValue(hit.pubYear), isOpenAccess: flag(hit.isOpenAccess), inEuropePmc: flag(hit.inEPMC),
+		inPmc: flag(hit.inPMC), license: scalarString(hit.license), citedByCount: numberValue(hit.citedByCount),
+		abstract: truncateText(scalarString(hit.abstractText), 2_000),
+		url: pmcid ? `https://europepmc.org/articles/${encodeURIComponent(pmcid)}` : source && id ? `https://europepmc.org/article/${encodeURIComponent(source)}/${encodeURIComponent(id)}` : undefined,
+	};
+	if (!result.isOpenAccess) return unavailable([searchUrl.toString()], result, "not_open_access", "isOpenAccess=N: not in the Europe PMC open-access full-text subset.");
+	if (!pmcid) return unavailable([searchUrl.toString()], result, "no_pmcid", "No PMCID assigned; fullTextXML requires a PMCID.");
+	if (Date.now() >= deadlineMs) return unavailable([searchUrl.toString()], result, "not_processed", "Deadline elapsed before fullTextXML fetch; retry with fewer IDs.");
 	const xmlUrl = new URL(`${EUROPE_PMC_REST_BASE}/${encodeURIComponent(pmcid)}/fullTextXML`);
-	const fetched = await fetchText(xmlUrl);
-	if (fetched.status !== 200 || !fetched.text) {
-		return {
-			endpoints: [availability.endpoint, xmlUrl.toString()],
-			result: {
-				...result,
-				fullTextAvailable: false,
-				fullTextStatus: "xml_not_available",
-				detail: `fullTextXML returned HTTP ${fetched.status} for ${pmcid}.`,
-			},
-		};
-	}
-	const parsed = parseJats(fetched.text);
+	const xmlRes = await fetchWithRetry(xmlUrl, "application/xml,text/xml,*/*");
+	const endpoints = [searchUrl.toString(), xmlUrl.toString()];
+	if (xmlRes.status === 404) return unavailable(endpoints, result, "xml_not_available", `fullTextXML returned HTTP 404 for ${pmcid}.`);
+	if (!xmlRes.ok) throw new Error(`Europe PMC fullTextXML request failed: ${xmlRes.status} ${xmlRes.statusText}`);
+	const xml = await xmlRes.text();
+	if (!xml) return unavailable(endpoints, result, "xml_not_available", `fullTextXML returned HTTP ${xmlRes.status} for ${pmcid}.`);
+	const parsed = parseJats(xml);
 	return {
-		endpoints: [availability.endpoint, xmlUrl.toString()],
+		endpoints,
 		result: {
-			...result,
-			fullTextAvailable: true,
-			fullTextStatus: "retrieved",
-			rawXmlBytes: fetched.text.length,
-			title: stringValue(parsed.title) ?? result.title,
-			abstract: stringValue(parsed.abstract) ?? result.abstract,
-			sectionCount: parsed.sectionCount,
-			sectionInventory: parsed.sectionInventory,
-			sections: parsed.sections,
-			figureCaptions: parsed.figureCaptions,
-			tableCaptions: parsed.tableCaptions,
-			nFigures: parsed.nFigures,
-			nTables: parsed.nTables,
-			nReferences: parsed.nReferences,
+			...result, ...parsed, fullTextAvailable: true, fullTextStatus: "retrieved", rawXmlBytes: xml.length,
+			title: scalarString(parsed.title) ?? result.title, abstract: scalarString(parsed.abstract) ?? result.abstract,
 			contentPolicy: "Returned section snippets are bounded; raw fullTextXML is not included in tool output.",
 		},
 	};
 }
 
 export async function searchEuropePmcFullText(params: EuropePmcFullTextSearchParams): Promise<Record<string, unknown>> {
-	const query = params.query.trim();
-	if (!query) throw new Error("Europe PMC full-text lookup requires a non-empty query.");
-	const limit = safeLimit(params.limit);
-	const inputs = parseInputIds(query, limit);
-	const fetched: Array<{ endpoints: string[]; result: Record<string, unknown> }> = [];
+	const query = cleanQuery(params.query, "Europe PMC full-text lookup requires a non-empty query.");
 	const deadlineMs = Date.now() + DEADLINE_MS;
-	for (const input of inputs) {
-		fetched.push(await fetchArticle(input, deadlineMs));
-	}
-	const results = fetched.map((item) => item.result);
-	const endpoints = fetched.flatMap((item) => item.endpoints);
-	return {
-		schema: "feynman.scienceDatabaseSearch.v1",
-		source: "europepmc",
-		query,
-		mode: "fulltext",
-		totalCount: results.length,
-		returned: results.length,
-		results,
-		provenance: {
-			docs: EUROPE_PMC_DOCS,
-			endpoints,
-		},
-	};
+	const fetched: Array<{ endpoints: string[]; result: Record<string, unknown> }> = [];
+	for (const input of parseInputIds(query, safeLimit(params.limit, 2, 5))) fetched.push(await fetchArticle(input, deadlineMs));
+	const results = fetched.map((i) => i.result);
+	return { schema: SCIENCE_DB_SCHEMA, source: "europepmc", query, mode: "fulltext", totalCount: results.length, returned: results.length, results, provenance: { docs: EUROPE_PMC_DOCS, endpoints: fetched.flatMap((i) => i.endpoints) } };
 }

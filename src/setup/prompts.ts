@@ -7,13 +7,12 @@ import {
 	outro as clackOutro,
 	password as clackPassword,
 	select as clackSelect,
+	settings as clackSettings,
 	text as clackText,
 	type Option,
-	settings as clackSettings,
 } from "@clack/prompts";
 
-// clack treats h/j/k/l as arrow keys, so a question typed into a setup menu
-// moved the selection (often onto Cancel). Only the arrow keys move it.
+// Only arrow keys move selections; h/j/k/l must not hijack typed input.
 for (const key of ["h", "j", "k", "l"]) clackSettings.aliases.delete(key);
 
 export class SetupCancelledError extends Error {
@@ -23,11 +22,7 @@ export class SetupCancelledError extends Error {
 	}
 }
 
-export type PromptSelectOption<T = string> = {
-	value: T;
-	label: string;
-	hint?: string;
-};
+export type PromptSelectOption<T = string> = { value: T; label: string; hint?: string };
 
 export function nonInteractiveTerminalMessage(env: NodeJS.ProcessEnv = process.env, platform = process.platform): string {
 	return [
@@ -47,23 +42,21 @@ export function noModelMessage(promptGiven = false): string {
 	].join("\n");
 }
 
+export const isInteractiveTerminal = (): boolean => Boolean(process.stdin.isTTY && process.stdout.isTTY);
+
 function ensureInteractiveTerminal(): void {
-	if (!process.stdin.isTTY || !process.stdout.isTTY) {
-		throw new Error(nonInteractiveTerminalMessage());
-	}
+	if (!isInteractiveTerminal()) throw new Error(nonInteractiveTerminalMessage());
 }
 
 function guardCancelled<T>(value: T | typeof CANCEL_SYMBOL): T {
-	if (isCancel(value)) {
-		throw new SetupCancelledError();
-	}
-
+	if (isCancel(value)) throw new SetupCancelledError();
 	return value;
 }
 
-export function isInteractiveTerminal(): boolean {
-	return Boolean(process.stdin.isTTY && process.stdout.isTTY);
-}
+export const validateApiKeyInput = (value: string): string | undefined =>
+	/^[\x21-\x7e]*$/.test(value)
+		? undefined
+		: "API keys contain only ASCII letters, digits, and symbols. Check your keyboard input language and paste the key again.";
 
 export async function promptIntro(title: string): Promise<void> {
 	ensureInteractiveTerminal();
@@ -83,7 +76,6 @@ export async function promptText(
 	requiredMessage?: string,
 ): Promise<string> {
 	ensureInteractiveTerminal();
-
 	const value = guardCancelled(
 		await clackText({
 			message: question,
@@ -93,16 +85,10 @@ export async function promptText(
 			validate: requiredMessage ? (input) => (input?.trim() ? undefined : requiredMessage) : undefined,
 		}),
 	);
-
-	const normalized = String(value ?? "").trim();
-	return normalized || defaultValue;
+	return String(value ?? "").trim() || defaultValue;
 }
 
-export async function promptSecret(
-	question: string,
-	signal?: AbortSignal,
-	validate?: (value: string) => string | undefined,
-): Promise<string> {
+export async function promptSecret(question: string, signal?: AbortSignal, validate?: (value: string) => string | undefined): Promise<string> {
 	ensureInteractiveTerminal();
 	const value = guardCancelled(
 		await clackPassword({ message: question, signal, validate: validate ? (input) => validate((input ?? "").trim()) : undefined }),
@@ -110,76 +96,23 @@ export async function promptSecret(
 	return String(value ?? "").trim();
 }
 
-// API keys are printable ASCII. A key typed with a non-Latin keyboard layout
-// fails every request with "Cannot convert argument to a ByteString".
-export function validateApiKeyInput(value: string): string | undefined {
-	return /^[\x21-\x7e]*$/.test(value)
-		? undefined
-		: "API keys contain only ASCII letters, digits, and symbols. Check your keyboard input language and paste the key again.";
-}
-
-export async function promptSelect<T>(
-	question: string,
-	options: PromptSelectOption<T>[],
-	initialValue?: T,
-	signal?: AbortSignal,
-): Promise<T> {
+export async function promptSelect<T>(question: string, options: PromptSelectOption<T>[], initialValue?: T, signal?: AbortSignal): Promise<T> {
 	ensureInteractiveTerminal();
-
-	const selection = guardCancelled(
-		await clackSelect({
-			message: question,
-			options: options.map((option) => ({
-				value: option.value,
-				label: option.label,
-				hint: option.hint,
-			})) as Option<T>[],
-			initialValue,
-			signal,
-		}),
-	);
-
-	return selection;
+	return guardCancelled(await clackSelect({ message: question, options: options.map(({ value, label, hint }) => ({ value, label, hint })) as Option<T>[], initialValue, signal }));
 }
 
 export async function promptChoice(question: string, choices: string[], defaultIndex = 0): Promise<number> {
-	const options = choices.map((choice, index) => ({
-		value: index,
-		label: choice,
-	}));
-	return promptSelect(question, options, Math.max(0, Math.min(defaultIndex, choices.length - 1)));
+	return promptSelect(question, choices.map((label, value) => ({ value, label })), Math.max(0, Math.min(defaultIndex, choices.length - 1)));
 }
 
 export async function promptConfirm(question: string, initialValue = true): Promise<boolean> {
 	ensureInteractiveTerminal();
-
-	return guardCancelled(
-		await clackConfirm({
-			message: question,
-			initialValue,
-		}),
-	);
+	return guardCancelled(await clackConfirm({ message: question, initialValue }));
 }
 
-export async function promptMultiSelect<T>(
-	question: string,
-	options: PromptSelectOption<T>[],
-	initialValues: T[] = [],
-): Promise<T[]> {
+export async function promptMultiSelect<T>(question: string, options: PromptSelectOption<T>[], initialValues: T[] = []): Promise<T[]> {
 	ensureInteractiveTerminal();
-
-	const selection = guardCancelled(
-		await clackMultiselect({
-			message: question,
-			options: options.map((option) => ({
-				value: option.value,
-				label: option.label,
-				hint: option.hint,
-			})) as Option<T>[],
-			initialValues,
-			required: false,
-		}),
+	return guardCancelled(
+		await clackMultiselect({ message: question, options: options.map(({ value, label, hint }) => ({ value, label, hint })) as Option<T>[], initialValues, required: false }),
 	);
-
-	return selection;
 }

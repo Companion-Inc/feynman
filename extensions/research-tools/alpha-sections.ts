@@ -10,125 +10,61 @@ const SECTION_ALIASES: Record<string, string[]> = {
 };
 
 type SectionMap = Record<string, unknown>;
+export type ExtractPaperSectionsResult = { requested: string[]; selected: SectionMap; missing: string[] };
 
-function normalizeToken(value: string): string {
-	return value
-		.trim()
-		.toLowerCase()
-		.replace(/^[#\s]+/, "")
-		.replace(/^[0-9]+(?:\.[0-9]+)*\s+/, "")
-		.replace(/[^a-z\s]/g, " ")
-		.replace(/\s+/g, " ")
-		.trim();
-}
+const normalizeToken = (value: string): string =>
+	value.trim().toLowerCase().replace(/^[#\s]+/, "").replace(/^[0-9]+(?:\.[0-9]+)*\s+/, "").replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
 
-function toRecord(value: unknown): Record<string, unknown> | undefined {
-	if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
-	return value as Record<string, unknown>;
-}
+const toRecord = (value: unknown): Record<string, unknown> | undefined =>
+	value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
 
 function canonicalizeSection(value: string): string | undefined {
 	const token = normalizeToken(value);
-	if (!token) return undefined;
-	for (const [section, aliases] of Object.entries(SECTION_ALIASES)) {
-		if (aliases.includes(token)) return section;
-	}
-	return undefined;
-}
-
-function buildSectionList(section?: string, sections?: string[]): string[] {
-	const tokens = [section, ...(sections ?? [])].filter((value): value is string => typeof value === "string");
-	const unique = new Set<string>();
-	for (const token of tokens) {
-		const normalized = canonicalizeSection(token);
-		if (normalized) unique.add(normalized);
-	}
-	return [...unique];
+	return token ? Object.entries(SECTION_ALIASES).find(([, aliases]) => aliases.includes(token))?.[0] : undefined;
 }
 
 function pickObjectSections(content: unknown, requested: string[]): SectionMap {
 	const selected: SectionMap = {};
 	const record = toRecord(content);
 	if (!record) return selected;
-
-	const entries = Object.entries(record);
-	for (const section of requested) {
-		const aliases = SECTION_ALIASES[section] ?? [section];
-		for (const [key, value] of entries) {
-			if (aliases.includes(normalizeToken(key))) {
-				selected[section] = value;
-				break;
-			}
-		}
-	}
-
-	const nestedSections = toRecord(record.sections);
-	if (nestedSections) {
+	for (const source of [record, toRecord(record.sections)].filter((r): r is Record<string, unknown> => Boolean(r))) {
+		const entries = Object.entries(source);
 		for (const section of requested) {
 			if (section in selected) continue;
 			const aliases = SECTION_ALIASES[section] ?? [section];
-			for (const [key, value] of Object.entries(nestedSections)) {
-				if (aliases.includes(normalizeToken(key))) {
-					selected[section] = value;
-					break;
-				}
-			}
+			const match = entries.find(([key]) => aliases.includes(normalizeToken(key)));
+			if (match) selected[section] = match[1];
 		}
 	}
-
 	return selected;
 }
 
 function pickTextSections(content: string, requested: string[]): SectionMap {
 	const selected: SectionMap = {};
-	if (!requested.length) return selected;
-
-	const lines = content.split(/\r?\n/);
-	let activeSection: string | undefined;
 	const buffers = new Map<string, string[]>();
-
-	for (const line of lines) {
+	let activeSection: string | undefined;
+	for (const line of content.split(/\r?\n/)) {
 		const maybeSection = canonicalizeSection(line);
 		if (maybeSection && requested.includes(maybeSection)) {
 			activeSection = maybeSection;
 			if (!buffers.has(maybeSection)) buffers.set(maybeSection, []);
 			continue;
 		}
-
-		if (activeSection && isLikelySectionHeading(line)) {
+		if (activeSection && /^\s*(?:#{1,6}\s*)?(?:[0-9]+(?:\.[0-9]+)*\s+)?[A-Za-z][A-Za-z\s\-/]{2,80}:?\s*$/.test(line)) {
 			activeSection = undefined;
 		}
-
-		if (activeSection) {
-			buffers.get(activeSection)?.push(line);
-		}
+		if (activeSection) buffers.get(activeSection)?.push(line);
 	}
-
 	for (const section of requested) {
 		const body = (buffers.get(section) ?? []).join("\n").trim();
 		if (body) selected[section] = body;
 	}
-
 	return selected;
 }
 
-function isLikelySectionHeading(line: string): boolean {
-	return /^\s*(?:#{1,6}\s*)?(?:[0-9]+(?:\.[0-9]+)*\s+)?[A-Za-z][A-Za-z\s\-/]{2,80}:?\s*$/.test(line);
-}
-
-export type ExtractPaperSectionsResult = {
-	requested: string[];
-	selected: SectionMap;
-	missing: string[];
-};
-
 export function extractPaperSections(content: unknown, section?: string, sections?: string[]): ExtractPaperSectionsResult {
-	const requested = buildSectionList(section, sections);
-	if (!requested.length) {
-		return { requested: [], selected: {}, missing: [] };
-	}
-
+	const requested = [...new Set([section, ...(sections ?? [])].filter((v): v is string => typeof v === "string").map(canonicalizeSection).filter((v): v is string => Boolean(v)))];
+	if (!requested.length) return { requested: [], selected: {}, missing: [] };
 	const selected = typeof content === "string" ? pickTextSections(content, requested) : pickObjectSections(content, requested);
-	const missing = requested.filter((name) => !(name in selected));
-	return { requested, selected, missing };
+	return { requested, selected, missing: requested.filter((name) => !(name in selected)) };
 }
