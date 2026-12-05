@@ -1,21 +1,17 @@
 import { execFile, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, delimiter } from "node:path";
+import { delimiter, dirname } from "node:path";
 
 const isWindows = process.platform === "win32";
 const isLinux = process.platform === "linux";
 const programFiles = process.env.PROGRAMFILES ?? "C:\\Program Files";
 const localAppData = process.env.LOCALAPPDATA ?? "";
 
-export const PANDOC_FALLBACK_PATHS = isWindows
-	? [`${programFiles}\\Pandoc\\pandoc.exe`]
-	: ["/opt/homebrew/bin/pandoc", "/usr/local/bin/pandoc"];
-
-export const BREW_FALLBACK_PATHS = isWindows
-	? []
-	: ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"];
-
+export const PANDOC_FALLBACK_PATHS = isWindows ? [`${programFiles}\\Pandoc\\pandoc.exe`] : ["/opt/homebrew/bin/pandoc", "/usr/local/bin/pandoc"];
+export const BREW_FALLBACK_PATHS = isWindows ? [] : ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"];
+export const MERMAID_FALLBACK_PATHS = isWindows ? [] : ["/opt/homebrew/bin/mmdc", "/usr/local/bin/mmdc"];
+export const BROWSER_COMMANDS = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "brave-browser"];
 export const BROWSER_FALLBACK_PATHS = isWindows
 	? [
 			`${programFiles}\\Google\\Chrome\\Application\\chrome.exe`,
@@ -27,16 +23,7 @@ export const BROWSER_FALLBACK_PATHS = isWindows
 			`${localAppData}\\BraveSoftware\\Brave-Browser\\Application\\brave.exe`,
 		]
 	: isLinux
-		? [
-				"/usr/bin/google-chrome",
-				"/usr/bin/google-chrome-stable",
-				"/usr/bin/chromium",
-				"/usr/bin/chromium-browser",
-				"/snap/bin/chromium",
-				"/usr/bin/microsoft-edge",
-				"/usr/bin/brave-browser",
-				"/opt/google/chrome/chrome",
-			]
+		? ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/snap/bin/chromium", "/usr/bin/microsoft-edge", "/usr/bin/brave-browser", "/opt/google/chrome/chrome"]
 		: ["/Applications", `${homedir()}/Applications`].flatMap((dir) => [
 				`${dir}/Google Chrome.app/Contents/MacOS/Google Chrome`,
 				`${dir}/Chromium.app/Contents/MacOS/Chromium`,
@@ -44,78 +31,23 @@ export const BROWSER_FALLBACK_PATHS = isWindows
 				`${dir}/Microsoft Edge.app/Contents/MacOS/Microsoft Edge`,
 			]);
 
-export const BROWSER_COMMANDS = [
-	"google-chrome",
-	"google-chrome-stable",
-	"chromium",
-	"chromium-browser",
-	"microsoft-edge",
-	"brave-browser",
-];
-
-export const MERMAID_FALLBACK_PATHS = isWindows
-	? []
-	: ["/opt/homebrew/bin/mmdc", "/usr/local/bin/mmdc"];
-
-function findInFallbackPaths(fallbackPaths: string[]): string | undefined {
-	for (const candidate of fallbackPaths) {
-		if (existsSync(candidate)) {
-			return candidate;
-		}
-	}
-	return undefined;
-}
-
-function parseExecutablePath(stdout: string): string | undefined {
-	const resolved = stdout.trim().split(/\r?\n/)[0];
-	return resolved || undefined;
-}
-
-function executableCommand(name: string): { command: string; args: string[] } {
-	return isWindows ? { command: "cmd", args: ["/c", `where ${name}`] } : { command: "sh", args: ["-c", `command -v ${name}`] };
-}
+const parseExecutablePath = (stdout: string): string | undefined => stdout.trim().split(/\r?\n/)[0] || undefined;
+const lookupCommand = (name: string): [string, string[]] => (isWindows ? ["cmd", ["/c", `where ${name}`]] : ["sh", ["-c", `command -v ${name}`]]);
 
 export function resolveExecutable(name: string, fallbackPaths: string[] = []): string | undefined {
-	const fallback = findInFallbackPaths(fallbackPaths);
-	if (fallback) {
-		return fallback;
-	}
-
-	const command = executableCommand(name);
-	const env = {
-		...process.env,
-		PATH: process.env.PATH ?? "",
-	};
-	const result = spawnSync(command.command, command.args, {
-		encoding: "utf8",
-		stdio: ["ignore", "pipe", "ignore"],
-		env,
-	});
-
-	if (result.status === 0) {
-		const resolved = parseExecutablePath(result.stdout);
-		if (resolved) {
-			return resolved;
-		}
-	}
-
-	return undefined;
+	const fallback = fallbackPaths.find((c) => existsSync(c));
+	if (fallback) return fallback;
+	const [cmd, args] = lookupCommand(name);
+	const result = spawnSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], env: { ...process.env, PATH: process.env.PATH ?? "" } });
+	return result.status === 0 ? parseExecutablePath(result.stdout) : undefined;
 }
 
 export async function resolveExecutableAsync(name: string, fallbackPaths: string[] = []): Promise<string | undefined> {
-	const fallback = findInFallbackPaths(fallbackPaths);
-	if (fallback) {
-		return fallback;
-	}
-
-	const command = executableCommand(name);
-	const env = {
-		...process.env,
-		PATH: process.env.PATH ?? "",
-	};
-
+	const fallback = fallbackPaths.find((c) => existsSync(c));
+	if (fallback) return fallback;
+	const [cmd, args] = lookupCommand(name);
 	return new Promise((resolvePromise) => {
-		execFile(command.command, command.args, { encoding: "utf8", env }, (_error, stdout) => {
+		execFile(cmd, args, { encoding: "utf8", env: { ...process.env, PATH: process.env.PATH ?? "" } }, (_error, stdout) => {
 			resolvePromise(parseExecutablePath(stdout ?? ""));
 		});
 	});
@@ -132,33 +64,14 @@ export function resolveBrowser({
 	fileExists = existsSync,
 	resolveCommand = (name) => resolveExecutable(name),
 }: BrowserLookupOptions = {}): string | undefined {
-	const fallback = fallbackPaths.find((candidate) => fileExists(candidate));
-	if (fallback) {
-		return fallback;
-	}
-	for (const name of BROWSER_COMMANDS) {
-		const resolved = resolveCommand(name);
-		if (resolved) {
-			return resolved;
-		}
-	}
-	return undefined;
+	return fallbackPaths.find(fileExists) ?? BROWSER_COMMANDS.map(resolveCommand).find(Boolean);
 }
 
 export async function resolveBrowserAsync(): Promise<string | undefined> {
-	const fallback = findInFallbackPaths(BROWSER_FALLBACK_PATHS);
-	if (fallback) {
-		return fallback;
-	}
-	const resolved = await Promise.all(BROWSER_COMMANDS.map((name) => resolveExecutableAsync(name)));
-	return resolved.find(Boolean);
+	return BROWSER_FALLBACK_PATHS.find((c) => existsSync(c)) ?? (await Promise.all(BROWSER_COMMANDS.map((n) => resolveExecutableAsync(n)))).find(Boolean);
 }
 
-export type ResolvedExecutables = {
-	pandoc: string | undefined;
-	mermaid: string | undefined;
-	browser: string | undefined;
-};
+export type ResolvedExecutables = { pandoc: string | undefined; mermaid: string | undefined; browser: string | undefined };
 
 export async function resolveAllExecutables(): Promise<ResolvedExecutables> {
 	const [pandoc, mermaid, browser] = await Promise.all([
@@ -171,6 +84,5 @@ export async function resolveAllExecutables(): Promise<ResolvedExecutables> {
 
 export function getPathWithCurrentNode(pathValue = process.env.PATH ?? ""): string {
 	const nodeDir = dirname(process.execPath);
-	const parts = pathValue.split(delimiter).filter(Boolean);
-	return parts.includes(nodeDir) ? pathValue : `${nodeDir}${delimiter}${pathValue}`;
+	return pathValue.split(delimiter).filter(Boolean).includes(nodeDir) ? pathValue : `${nodeDir}${delimiter}${pathValue}`;
 }

@@ -4,6 +4,10 @@ This file is the public release history for Feynman. Keep entries user-facing: w
 
 GitHub release notes are generated from the matching `## vX.Y.Z` section in this file.
 
+## v0.5.79 - 2026-12-05
+
+- **Major internal cleanup and deduplication.** Cuts over 5,300 lines of duplicated code across the CLI, model setup/catalog, settings, telemetry, and research-tool connectors (merging the duplicated OpenAlex exact/standard modules and sharing common science-database parsing and timeout helpers) while preserving all CLI commands, tool contracts, error messages, and runtime behavior. Reduces unpacked package size and eliminates the remaining oversized-file architecture warning on `src/cli.ts`.
+
 ## v0.5.78 - 2026-12-05
 
 - **Pi 1.8.0 and security audit updates.** Moves Pi and its sibling packages (including the new `@earendil-works/pi-schema` package) to 1.8.0 (`cross-spawn` 7.1.2, `minimatch` 11.0.9), clearing all `cross-spawn` advisories (`GHSA-ghv9-86vm-4v8m`, `GHSA-m6qr-m48x-3xhh`, `GHSA-w3gc-668g-rf8f`) and the prior `minimatch` advisories (`GHSA-cf2h-pxjq-68xw`, `GHSA-c859-jr93-m5j4`, `GHSA-hqmv-qgp3-jx75`), while scoping low-severity [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w) strictly to Pi 1.8.0's pinned `minimatch` 11.0.9 until Pi moves to 11.0.10+. Adds stateless MCP `2026-07-28` support, `mcp.json` schema validation, `pi.appendUsage()`, unloaded `llama.cpp` models in `/model`, automatic retries for Bedrock throttling and `upstream_error` SSE failures, and fixes for DeepSeek prompt caching, Groq optional tool arguments, Gemini 3+ thought signatures, repeated OAuth `/login` state mismatches, and Windows Git Bash command transport. Updates OpenCode Go's recommended default to `kimi-k3`.

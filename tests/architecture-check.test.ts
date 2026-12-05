@@ -4,13 +4,13 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
-test("architecture guard passes while naming current split debt", () => {
+test("architecture guard passes with no split debt warnings", () => {
 	const output = execFileSync(process.execPath, ["./scripts/check-architecture.mjs"], {
 		encoding: "utf8",
 	});
 
 	assert.match(output, /checked \d+ source files/);
-	assert.match(output, /src\/cli\.ts: \d+ lines/);
+	assert.doesNotMatch(output, /src\/cli\.ts: \d+ lines/);
 	assert.doesNotMatch(output, /src\/model\/commands\.ts: \d+ lines/);
 });
 

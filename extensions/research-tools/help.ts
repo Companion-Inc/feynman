@@ -1,91 +1,42 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import {
-	extensionCommandSpecs,
-	formatSlashUsage,
-	getExtensionCommandSpec,
-	livePackageCommandGroups,
-	readPromptSpecs,
-} from "../../metadata/commands.mjs";
+import { extensionCommandSpecs, formatSlashUsage, getExtensionCommandSpec, livePackageCommandGroups, readPromptSpecs } from "../../metadata/commands.mjs";
 import { APP_ROOT } from "./shared.js";
 
-type HelpCommand = { usage: string; description: string };
-type HelpSection = { title: string; commands: HelpCommand[] };
+const SECTION_ORDER = ["Research Workflows", "Project & Session", "Setup", "Agents & Delegation", "Live Package Commands"];
 
-function buildHelpSections(pi: ExtensionAPI): HelpSection[] {
-	const liveCommands = new Map(pi.getCommands().map((command) => [command.name, command]));
-	const promptSpecs = readPromptSpecs(APP_ROOT);
-	const sections = new Map<string, HelpCommand[]>();
-
-	for (const command of promptSpecs.filter((entry) => entry.section !== "Internal")) {
-		const live = liveCommands.get(command.name);
+function buildHelpSections(pi: ExtensionAPI) {
+	const liveCommands = new Map(pi.getCommands().map((c) => [c.name, c]));
+	const sections = new Map<string, Array<{ usage: string; description: string }>>();
+	const owned = [
+		...readPromptSpecs(APP_ROOT).filter((e) => e.section !== "Internal"),
+		...extensionCommandSpecs.filter((e) => e.publicDocs),
+	];
+	for (const cmd of owned) {
+		const live = liveCommands.get(cmd.name);
 		if (!live) continue;
-		const items = sections.get(command.section) ?? [];
-		items.push({
-			usage: formatSlashUsage(command),
-			description: live.description ?? command.description,
-		});
-		sections.set(command.section, items);
+		const items = sections.get(cmd.section) ?? [];
+		items.push({ usage: formatSlashUsage(cmd), description: live.description ?? cmd.description });
+		sections.set(cmd.section, items);
 	}
-
-	for (const command of extensionCommandSpecs.filter((entry) => entry.publicDocs)) {
-		const live = liveCommands.get(command.name);
-		if (!live) continue;
-		const items = sections.get(command.section) ?? [];
-		items.push({
-			usage: formatSlashUsage(command),
-			description: live.description ?? command.description,
-		});
-		sections.set(command.section, items);
-	}
-
-	const ownedNames = new Set([
-		...promptSpecs.filter((entry) => entry.section !== "Internal").map((entry) => entry.name),
-		...extensionCommandSpecs.filter((entry) => entry.publicDocs).map((entry) => entry.name),
-	]);
-
+	const ownedNames = new Set(owned.map((e) => e.name));
 	for (const group of livePackageCommandGroups) {
-		const commands: HelpCommand[] = [];
-		for (const spec of group.commands) {
-			const command = liveCommands.get(spec.name);
-			if (!command || ownedNames.has(command.name)) continue;
-			commands.push({
-				usage: spec.usage,
-				description: command.description ?? "",
-			});
-		}
-
-		if (commands.length > 0) {
-			sections.set(group.title, commands);
-		}
+		const commands = group.commands.flatMap((spec) => {
+			const live = liveCommands.get(spec.name);
+			return live && !ownedNames.has(live.name) ? [{ usage: spec.usage, description: live.description ?? "" }] : [];
+		});
+		if (commands.length > 0) sections.set(group.title, commands);
 	}
-
-	return [
-		"Research Workflows",
-		"Project & Session",
-		"Setup",
-		"Agents & Delegation",
-		"Live Package Commands",
-	]
-		.map((title) => ({ title, commands: sections.get(title) ?? [] }))
-		.filter((section) => section.commands.length > 0);
+	return SECTION_ORDER.map((title) => ({ title, commands: sections.get(title) ?? [] })).filter((s) => s.commands.length > 0);
 }
 
 export function registerHelpCommand(pi: ExtensionAPI): void {
 	pi.registerCommand("help", {
-		description:
-			getExtensionCommandSpec("help")?.description ??
-			"Show grouped Feynman commands and prefill the editor with a selected command.",
+		description: getExtensionCommandSpec("help")?.description ?? "Show grouped Feynman commands and prefill the editor with a selected command.",
 		handler: async (_args, ctx) => {
-			const sections = buildHelpSections(pi);
-			const items = sections.flatMap((section) => [
-				`--- ${section.title} ---`,
-				...section.commands.map((cmd) => `${cmd.usage} — ${cmd.description}`),
-			]);
-
+			const items = buildHelpSections(pi).flatMap((s) => [`--- ${s.title} ---`, ...s.commands.map((c) => `${c.usage} — ${c.description}`)]);
 			const selected = await ctx.ui.select("Feynman Help", items);
 			if (!selected || selected.startsWith("---")) return;
-
-			const usage = selected.split(" — ")[0];
+			const usage = selected.split(" — ")[0]!;
 			ctx.ui.setEditorText(usage);
 			ctx.ui.notify(`Prefilled ${usage}`, "info");
 		},
