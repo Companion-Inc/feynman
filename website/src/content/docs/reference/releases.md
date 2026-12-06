@@ -7,6 +7,10 @@ order: 4
 
 This page summarizes what changed in recent Feynman releases. GitHub releases use the same version-specific notes from the repository `RELEASES.md` file.
 
+## v0.5.80 - 2026-12-06
+
+- **Strip UTF-8 BOM from settings and subagent config on startup, and harden service-tier writes.** On Windows, editing `~/.feynman/agent/settings.json` or `extensions/subagent/config.json` in Notepad or PowerShell 5.1 writes a leading UTF-8 BOM (`\uFEFF`), which caused `pi-subagents` to fail loading advertised agents when Feynman had no other setting changes to flush. Feynman now strips leading UTF-8 BOMs atomically on startup while preserving existing settings, and `/service-tier` and `feynman model tier` now accept BOM-prefixed settings files and refuse to overwrite malformed `settings.json` files instead of wiping them.
+
 ## v0.5.79 - 2026-12-05
 
 - **Major internal cleanup and deduplication.** Cuts over 5,300 lines of duplicated code across the CLI, model setup/catalog, settings, telemetry, and research-tool connectors (merging the duplicated OpenAlex exact/standard modules and sharing common science-database parsing and timeout helpers) while preserving all CLI commands, tool contracts, error messages, and runtime behavior. Reduces unpacked package size and eliminates the remaining oversized-file architecture warning on `src/cli.ts`.

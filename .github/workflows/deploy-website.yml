@@ -134,7 +134,7 @@ jobs:
           package_name=$(node -p "require('./package.json').name")
           version=$(node -p "require('./package.json').version")
           test "$package_name" = "@companion-ai/feynman"
-          published=$(npm view "$package_name@$version" version --registry=https://registry.npmjs.org)
+          published=$(npm view --prefer-online "$package_name@$version" version --registry=https://registry.npmjs.org)
           test "$published" = "$version"
 
       - name: Validate and build website

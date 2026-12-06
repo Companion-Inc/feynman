@@ -1,6 +1,8 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
+import { parseJsonText } from "../config/json-file.js";
+
 const UNSAFE_PROVIDER_ID = /[./\\]/;
 const BARE_ENV_NAME = /^[A-Z][A-Z0-9_]*$/;
 
@@ -19,10 +21,10 @@ export type ProviderConfigPatch = {
 function readModelsJson(modelsJsonPath: string): Result<ModelsJson> {
 	if (!existsSync(modelsJsonPath)) return { ok: true, value: { providers: {} } };
 	try {
-		const raw = readFileSync(modelsJsonPath, "utf8").trim();
-		if (!raw) return { ok: true, value: { providers: {} } };
-		const parsed = JSON.parse(raw) as unknown;
-		if (!parsed || typeof parsed !== "object") return { ok: false, error: `Invalid models.json (expected an object): ${modelsJsonPath}` };
+		const raw = readFileSync(modelsJsonPath, "utf8");
+		if (!raw.replace(/^\uFEFF/, "").trim()) return { ok: true, value: { providers: {} } };
+		const parsed = parseJsonText(raw);
+		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { ok: false, error: `Invalid models.json (expected an object): ${modelsJsonPath}` };
 		return { ok: true, value: parsed as ModelsJson };
 	} catch (error) {
 		return { ok: false, error: `Failed to read models.json: ${error instanceof Error ? error.message : String(error)}` };

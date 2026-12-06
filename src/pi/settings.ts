@@ -87,7 +87,10 @@ function prepareSubagentDefaults(settingsPath: string) {
 	if (config.singleRunOutputBaseDir !== undefined && typeof config.singleRunOutputBaseDir !== "string") {
 		throw new Error(`Invalid subagent config at ${path}: singleRunOutputBaseDir must be a string. The file was not changed.`);
 	}
-	if (missions.enabled !== undefined && config.fleetView !== undefined && config.asyncByDefault !== undefined && config.singleRunOutputBaseDir !== undefined) return undefined;
+	const hasBom = existing?.source.startsWith("\uFEFF") ?? false;
+	if (missions.enabled !== undefined && config.fleetView !== undefined && config.asyncByDefault !== undefined && config.singleRunOutputBaseDir !== undefined) {
+		return hasBom && existing ? { path, original: existing.source, content: existing.source.slice(1) } : undefined;
+	}
 	const next = { ...config, missions: { ...missions, enabled: missions.enabled ?? false }, fleetView: config.fleetView ?? false, asyncByDefault: config.asyncByDefault ?? true, singleRunOutputBaseDir: config.singleRunOutputBaseDir ?? "." };
 	return { path, original: existing?.source, content: `${JSON.stringify(next, null, 2)}\n` };
 }
@@ -211,7 +214,9 @@ export async function ensureFeynmanSettings(
 		}
 	}
 	await withSettingsFileLock(settingsPath, () => {
-		const existing = existsSync(settingsPath) ? readConfigObject(settingsPath, "Feynman settings").value : {};
+		const existingFile = existsSync(settingsPath) ? readConfigObject(settingsPath, "Feynman settings") : undefined;
+		const existing = existingFile?.value ?? {};
+		const hasBom = existingFile?.source.startsWith("\uFEFF") ?? false;
 		const settings = structuredClone(existing);
 		for (const [key, value] of Object.entries(defaults)) if (!(key in PI_SETTING_SETTERS) && settings[key] === undefined) settings[key] = value;
 		const researcher = isRecord(settings.subagents) && isRecord(settings.subagents.agentOverrides) ? settings.subagents.agentOverrides.researcher : undefined;
@@ -233,7 +238,11 @@ export async function ensureFeynmanSettings(
 				settings.subagents.defaultSubagentOnlyExtensions = feynmanSubagentExtensions(appRoot);
 			}
 		}
-		if (JSON.stringify(settings) !== JSON.stringify(existing)) writeFileAtomically(settingsPath, JSON.stringify(settings, null, 2) + "\n");
+		if (JSON.stringify(settings) !== JSON.stringify(existing)) {
+			writeFileAtomically(settingsPath, JSON.stringify(settings, null, 2) + "\n");
+		} else if (hasBom && existingFile) {
+			writeFileAtomically(settingsPath, existingFile.source.slice(1));
+		}
 	});
 	const settings = await flushGlobalSettingsWithRetry(settingsPath, (manager) => {
 		const loaded = manager.getGlobalSettings() as Record<string, unknown>;

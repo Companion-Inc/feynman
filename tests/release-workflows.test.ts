@@ -245,9 +245,11 @@ test("version reconciliation and post-publish verification cover all release sur
 		/needs\.version-check\.outputs\.should_publish_npm == 'false' \|\|\s+needs\.publish-npm\.result == 'success'/,
 	);
 	assert.match(publishWorkflow, /gh release download "v\$VERSION"/);
+	assert.match(verifyPublishedJob[0], /for attempt in \$\(seq 1 36\)/);
+	assert.match(verifyPublishedJob[0], /npm view --prefer-online --cache "\$view_cache" "@companion-ai\/feynman@\$VERSION" version/);
 	assert.match(
 		publishWorkflow,
-		/npm install --prefix "\$consumer" --omit=dev --no-audit \\\s+"@companion-ai\/feynman@\$VERSION"/,
+		/npm install --prefer-online --cache "\$install_cache" --prefix "\$consumer" --omit=dev --no-audit \\\s+"@companion-ai\/feynman@\$VERSION"/,
 	);
 	assert.match(verifyPublishedJob[0], /npm_install_error="\$RUNNER_TEMP\/npm-install-published\.err"/);
 	assert.match(verifyPublishedJob[0], /if ! grep -q 'E404' "\$npm_install_error"/);
