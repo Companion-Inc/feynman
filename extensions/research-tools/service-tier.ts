@@ -21,17 +21,36 @@ function normalizeServiceTier(value: string | undefined): FeynmanServiceTier | u
 	return normalized && SERVICE_TIER_SET.has(normalized) ? (normalized as FeynmanServiceTier) : undefined;
 }
 
+function parseSettingsJson(settingsPath: string): unknown {
+	return JSON.parse(readFileSync(settingsPath, "utf8").replace(/^\uFEFF/, ""));
+}
+
 function getConfiguredServiceTier(settingsPath: string): FeynmanServiceTier | undefined {
 	try {
-		return normalizeServiceTier((JSON.parse(readFileSync(settingsPath, "utf8")) as { serviceTier?: string }).serviceTier);
+		const parsed = parseSettingsJson(settingsPath);
+		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return undefined;
+		return normalizeServiceTier((parsed as { serviceTier?: string }).serviceTier);
 	} catch {
 		return undefined;
 	}
 }
 
 function setConfiguredServiceTier(settingsPath: string, tier: FeynmanServiceTier | undefined): void {
-	let settings: Record<string, unknown> = {};
-	try { settings = JSON.parse(readFileSync(settingsPath, "utf8")) as Record<string, unknown>; } catch {}
+	let parsed: unknown;
+	try {
+		parsed = parseSettingsJson(settingsPath);
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") parsed = {};
+		else {
+			throw new Error(
+				`Invalid Feynman settings at ${settingsPath}: ${error instanceof Error ? error.message : String(error)}. Fix the JSON or delete the file. The file was not changed.`,
+			);
+		}
+	}
+	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+		throw new Error(`Invalid Feynman settings at ${settingsPath}: expected a JSON object. The file was not changed.`);
+	}
+	const settings = parsed as Record<string, unknown>;
 	if (tier) settings.serviceTier = tier;
 	else delete settings.serviceTier;
 	const dir = dirname(settingsPath);

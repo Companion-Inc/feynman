@@ -51,7 +51,7 @@ jobs:
           PUBLISHED_SOURCE_SHA=""
           published_integrity=""
           npm_error="$RUNNER_TEMP/npm-view-version.err"
-          if PUBLISHED=$(npm view "@companion-ai/feynman@$LOCAL" version 2>"$npm_error"); then
+          if PUBLISHED=$(npm view --prefer-online "@companion-ai/feynman@$LOCAL" version 2>"$npm_error"); then
             :
           elif grep -q 'E404' "$npm_error"; then
             PUBLISHED=""
@@ -64,13 +64,13 @@ jobs:
             exit 1
           fi
           if [ "$PUBLISHED" = "$LOCAL" ]; then
-            published_integrity=$(npm view "@companion-ai/feynman@$LOCAL" dist.integrity)
+            published_integrity=$(npm view --prefer-online "@companion-ai/feynman@$LOCAL" dist.integrity)
             provenance_dir="$RUNNER_TEMP/npm-provenance-version-check"
             mkdir -p "$provenance_dir"
             (
               cd "$provenance_dir"
               npm init -y >/dev/null
-              npm install --ignore-scripts --omit=dev --no-audit "@companion-ai/feynman@$LOCAL" >/dev/null
+              npm install --prefer-online --ignore-scripts --omit=dev --no-audit "@companion-ai/feynman@$LOCAL" >/dev/null
               npx --yes npm@12.0.2 audit signatures --json --include-attestations > audit-signatures.json
             )
             PUBLISHED_SOURCE_SHA=$(node scripts/verify-npm-provenance.mjs \
@@ -86,7 +86,7 @@ jobs:
             echo "should_publish_npm=false" >> "$GITHUB_OUTPUT"
           else
             latest_error="$RUNNER_TEMP/npm-view-latest.err"
-            if LATEST=$(npm view "@companion-ai/feynman@latest" version 2>"$latest_error"); then
+            if LATEST=$(npm view --prefer-online "@companion-ai/feynman@latest" version 2>"$latest_error"); then
               LOCAL="$LOCAL" LATEST="$LATEST" node <<'NODE'
           const parse = (value) => {
             const match = /^(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?$/.exec(value);
@@ -259,7 +259,7 @@ jobs:
             node scripts/verify-package-budget.mjs "$RUNNER_TEMP/pack.json" "$tarball"
           else
             npm_tarball_error="$RUNNER_TEMP/npm-view-tarball.err"
-            if ! npm_tarball_url=$(npm view "@companion-ai/feynman@$VERSION" dist.tarball 2>"$npm_tarball_error"); then
+            if ! npm_tarball_url=$(npm view --prefer-online "@companion-ai/feynman@$VERSION" dist.tarball 2>"$npm_tarball_error"); then
               cat "$npm_tarball_error" >&2
               exit 1
             fi
@@ -272,7 +272,7 @@ jobs:
           integrity=$(TARBALL="$tarball" node -e \
             'const { createHash } = require("node:crypto"); const { readFileSync } = require("node:fs"); process.stdout.write("sha512-" + createHash("sha512").update(readFileSync(process.env.TARBALL)).digest("base64"))')
           if [ "$SHOULD_PUBLISH_NPM" = "false" ]; then
-            published_integrity=$(npm view "@companion-ai/feynman@$VERSION" dist.integrity)
+            published_integrity=$(npm view --prefer-online "@companion-ai/feynman@$VERSION" dist.integrity)
             test -n "$published_integrity"
             test "$integrity" = "$published_integrity"
           fi
@@ -416,7 +416,7 @@ jobs:
             'let source=""; process.stdin.on("data", chunk => source += chunk).on("end", () => process.stdout.write(JSON.parse(source).version))')
           test "$LOCAL" = "${{ needs.version-check.outputs.version }}"
           npm_error="$RUNNER_TEMP/npm-view-before-publish.err"
-          if PUBLISHED=$(npm view "@companion-ai/feynman@$LOCAL" version 2>"$npm_error"); then
+          if PUBLISHED=$(npm view --prefer-online "@companion-ai/feynman@$LOCAL" version 2>"$npm_error"); then
             :
           elif grep -q 'E404' "$npm_error"; then
             PUBLISHED=""
@@ -425,13 +425,13 @@ jobs:
             exit 1
           fi
           if [ "$PUBLISHED" = "$LOCAL" ]; then
-            published_integrity=$(npm view "@companion-ai/feynman@$LOCAL" dist.integrity)
+            published_integrity=$(npm view --prefer-online "@companion-ai/feynman@$LOCAL" dist.integrity)
             provenance_dir="$RUNNER_TEMP/npm-provenance-publish"
             mkdir -p "$provenance_dir"
             (
               cd "$provenance_dir"
               npm init -y >/dev/null
-              npm install --ignore-scripts --omit=dev --no-audit "@companion-ai/feynman@$LOCAL" >/dev/null
+              npm install --prefer-online --ignore-scripts --omit=dev --no-audit "@companion-ai/feynman@$LOCAL" >/dev/null
               npx --yes npm@12.0.2 audit signatures --json --include-attestations > audit-signatures.json
             )
             published_source_sha=$(node scripts/verify-npm-provenance.mjs \
@@ -689,20 +689,25 @@ jobs:
         run: |
           set -euxo pipefail
 
+          # registry.npmjs.org serves packuments with cache-control: public, max-age=300;
+          # bypass npm's local cache on every attempt and wait past the 300s CDN TTL.
           npm_visibility_error="$RUNNER_TEMP/npm-view-published.err"
-          for attempt in $(seq 1 18); do
-            if published_version=$(npm view "@companion-ai/feynman@$VERSION" version 2>"$npm_visibility_error"); then
+          for attempt in $(seq 1 36); do
+            view_cache="$RUNNER_TEMP/npm-view-cache-$attempt"
+            if published_version=$(npm view --prefer-online --cache "$view_cache" "@companion-ai/feynman@$VERSION" version 2>"$npm_visibility_error"); then
+              rm -rf "$view_cache"
               if [ "$published_version" != "$VERSION" ]; then
                 echo "npm returned version $published_version for @companion-ai/feynman@$VERSION" >&2
                 exit 1
               fi
               break
             fi
+            rm -rf "$view_cache"
             if ! grep -q 'E404' "$npm_visibility_error"; then
               cat "$npm_visibility_error" >&2
               exit 1
             fi
-            if [ "$attempt" -eq 18 ]; then
+            if [ "$attempt" -eq 36 ]; then
               cat "$npm_visibility_error" >&2
               echo "npm package did not become visible: @companion-ai/feynman@$VERSION" >&2
               exit 1
@@ -710,7 +715,8 @@ jobs:
             sleep 10
           done
 
-          published_integrity=$(npm view "@companion-ai/feynman@$VERSION" dist.integrity)
+          published_integrity=$(npm view --prefer-online --cache "$RUNNER_TEMP/npm-view-integrity-cache" "@companion-ai/feynman@$VERSION" dist.integrity)
+          rm -rf "$RUNNER_TEMP/npm-view-integrity-cache"
           test -n "$EXPECTED_INTEGRITY"
           test "$published_integrity" = "$EXPECTED_INTEGRITY"
 
@@ -718,17 +724,20 @@ jobs:
           mkdir -p "$consumer"
           (cd "$consumer" && npm init -y >/dev/null)
           npm_install_error="$RUNNER_TEMP/npm-install-published.err"
-          for attempt in $(seq 1 18); do
-            if npm install --prefix "$consumer" --omit=dev --no-audit \
+          for attempt in $(seq 1 36); do
+            install_cache="$RUNNER_TEMP/npm-install-cache-$attempt"
+            if npm install --prefer-online --cache "$install_cache" --prefix "$consumer" --omit=dev --no-audit \
               "@companion-ai/feynman@$VERSION" 2>"$npm_install_error"
             then
+              rm -rf "$install_cache"
               break
             fi
+            rm -rf "$install_cache"
             if ! grep -q 'E404' "$npm_install_error"; then
               cat "$npm_install_error" >&2
               exit 1
             fi
-            if [ "$attempt" -eq 18 ]; then
+            if [ "$attempt" -eq 36 ]; then
               cat "$npm_install_error" >&2
               echo "npm tarball did not become installable: @companion-ai/feynman@$VERSION" >&2
               exit 1
@@ -780,7 +789,7 @@ jobs:
           "$bin" --help >/dev/null
           node "$consumer/node_modules/@companion-ai/feynman/scripts/check-pi-rpc.mjs"
           global_prefix="$RUNNER_TEMP/published-global"
-          npm install --global --prefix "$global_prefix" --omit=dev --no-audit \
+          npm install --global --prefix "$global_prefix" --prefer-online --omit=dev --no-audit \
             "@companion-ai/feynman@$VERSION"
           global_bin="$global_prefix/bin/feynman"
           test "$("$global_bin" --version | tail -1)" = "$VERSION"

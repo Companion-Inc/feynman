@@ -21,10 +21,29 @@ const ANTHROPIC_SERVICE_TIERS = new Set<FeynmanServiceTier>(["auto", "standard_o
 // serviceTier is Feynman's key; Pi's SettingsManager has no getter or setter for it, so it is read and written directly.
 function readSettings(settingsPath: string): Record<string, unknown> {
 	try {
-		return readJsonFile(settingsPath) as Record<string, unknown>;
+		const parsed = readJsonFile(settingsPath);
+		return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+			? (parsed as Record<string, unknown>)
+			: {};
 	} catch {
 		return {};
 	}
+}
+
+function readSettingsForWrite(settingsPath: string): Record<string, unknown> {
+	let parsed: unknown;
+	try {
+		parsed = readJsonFile(settingsPath);
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") return {};
+		throw new Error(
+			`Invalid Feynman settings at ${settingsPath}: ${error instanceof Error ? error.message : String(error)}. Fix the JSON or delete the file. The file was not changed.`,
+		);
+	}
+	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+		throw new Error(`Invalid Feynman settings at ${settingsPath}: expected a JSON object. The file was not changed.`);
+	}
+	return parsed as Record<string, unknown>;
 }
 
 export function normalizeServiceTier(value: string | undefined): FeynmanServiceTier | undefined {
@@ -39,7 +58,7 @@ export function getConfiguredServiceTier(settingsPath: string): FeynmanServiceTi
 }
 
 export function setConfiguredServiceTier(settingsPath: string, tier: FeynmanServiceTier | undefined): void {
-	const settings = readSettings(settingsPath);
+	const settings = readSettingsForWrite(settingsPath);
 	if (tier) {
 		settings.serviceTier = tier;
 	} else {

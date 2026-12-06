@@ -244,9 +244,34 @@ test("settings saved with a UTF-8 byte-order mark still load and keep their valu
 	const settingsPath = join(root, "settings.json");
 	writeFileSync(settingsPath, "\uFEFF" + JSON.stringify({ defaultProvider: "anthropic", defaultModel: "claude-opus-5-5", theme: "feynman" }));
 	await ensureFeynmanSettings(settingsPath, bundledSettingsPath, appRoot, "medium", join(root, "absent-auth.json"));
-	const saved = JSON.parse(readFileSync(settingsPath, "utf8").replace(/^\uFEFF/, "")) as Record<string, unknown>;
+	const raw = readFileSync(settingsPath, "utf8");
+	assert.equal(raw.startsWith("\uFEFF"), false);
+	const saved = JSON.parse(raw) as Record<string, unknown>;
 	assert.equal(saved.defaultProvider, "anthropic");
 	assert.equal(saved.defaultModel, "claude-opus-5-5");
+});
+
+test("ensureFeynmanSettings strips UTF-8 BOM on disk even when all settings and subagent config keys already match", async (t) => {
+	const root = mkdtempSync(join(tmpdir(), "feynman-settings-bom-noop-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const settingsPath = join(root, "settings.json");
+	const authPath = join(root, "absent-auth.json");
+	await ensureFeynmanSettings(settingsPath, bundledSettingsPath, appRoot, "medium", authPath);
+
+	const subagentConfigPath = join(root, "extensions", "subagent", "config.json");
+	const cleanSettings = readFileSync(settingsPath, "utf8");
+	const cleanSubagentConfig = readFileSync(subagentConfigPath, "utf8");
+	writeFileSync(settingsPath, "\uFEFF" + cleanSettings, "utf8");
+	writeFileSync(subagentConfigPath, "\uFEFF" + cleanSubagentConfig, "utf8");
+
+	await ensureFeynmanSettings(settingsPath, bundledSettingsPath, appRoot, "medium", authPath);
+
+	const rewrittenSettings = readFileSync(settingsPath, "utf8");
+	const rewrittenSubagentConfig = readFileSync(subagentConfigPath, "utf8");
+	assert.equal(rewrittenSettings.startsWith("\uFEFF"), false);
+	assert.equal(rewrittenSubagentConfig.startsWith("\uFEFF"), false);
+	assert.deepEqual(JSON.parse(rewrittenSettings), JSON.parse(cleanSettings));
+	assert.deepEqual(JSON.parse(rewrittenSubagentConfig), JSON.parse(cleanSubagentConfig));
 });
 
 test("invalid settings name the JSON error", async (t) => {
