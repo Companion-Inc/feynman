@@ -7,6 +7,10 @@ order: 4
 
 This page summarizes what changed in recent Feynman releases. GitHub releases use the same version-specific notes from the repository `RELEASES.md` file.
 
+## v0.5.81 - 2026-12-09
+
+- **Fix CLI telemetry command/subcommand parity and clean up `.env.example`.** Derives telemetry's default command list directly from `metadata/commands.mjs` (so `feynman mcp` is recognized), allowlists `feynman packages remove` (`rm`/`uninstall`), `feynman mcp` subcommands (`add`, `remove`, `list`, `login`, `logout`, `help`), and `feynman model help`, and handles `--tui-mode`, `--session`, `--fork`, `--export`, and `-p`/`-h`/`-v` cleanly without leaking flag values into command detection. Removes the obsolete `FEYNMAN_FETCH_CACHE_DIR` and `PI_OTEL_CAPTURE_CONTENT` entries from `.env.example` and lists `FEYNMAN_SERVICE_TIER`. Thanks to @mennanov (#394).
+
 ## v0.5.80 - 2026-12-06
 
 - **Strip UTF-8 BOM from settings and subagent config on startup, and harden service-tier writes.** On Windows, editing `~/.feynman/agent/settings.json` or `extensions/subagent/config.json` in Notepad or PowerShell 5.1 writes a leading UTF-8 BOM (`\uFEFF`), which caused `pi-subagents` to fail loading advertised agents when Feynman had no other setting changes to flush. Feynman now strips leading UTF-8 BOMs atomically on startup while preserving existing settings, and `/service-tier` and `feynman model tier` now accept BOM-prefixed settings files and refuse to overwrite malformed `settings.json` files instead of wiping them.

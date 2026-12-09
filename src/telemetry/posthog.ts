@@ -5,6 +5,7 @@ import { dirname, resolve } from "node:path";
 
 import { PostHog, type PostHogOptions } from "posthog-node";
 
+import { topLevelCommandNames } from "../../metadata/commands.mjs";
 import { getFeynmanHome, getFeynmanStateDir } from "../config/paths.js";
 
 export const DEFAULT_POSTHOG_HOST = "https://us.i.posthog.com";
@@ -21,12 +22,13 @@ const TELEMETRY_STATE_FILE = "telemetry.json";
 const TELEMETRY_DISABLED_VALUES = new Set(["0", "false", "no", "off", "disabled"]);
 const TELEMETRY_KEY_PATTERN = /^[A-Za-z0-9_$./-]+$/;
 const RAW_TEXT_KEYS = new Set(["error_message", "pi_stderr"]);
-const FLAGS_WITH_VALUES = new Set(["--cwd", "--mode", "--model", "--prompt", "--service-tier", "--session-dir", "--tier1-threshold", "--tier2-threshold", "--thinking", "--overlap", "--window-size"]);
-const DEFAULT_COMMAND_NAMES = new Set(["alpha", "chat", "doctor", "help", "model", "packages", "search", "setup", "status", "update"]);
+const FLAGS_WITH_VALUES = new Set(["-p", "--cwd", "--export", "--fork", "--mode", "--model", "--overlap", "--prompt", "--service-tier", "--session", "--session-dir", "--thinking", "--tier1-threshold", "--tier2-threshold", "--tui-mode", "--window-size"]);
+const DEFAULT_COMMAND_NAMES = new Set(topLevelCommandNames);
 const SAFE_SUBCOMMANDS: Record<string, Set<string>> = {
 	alpha: new Set(["login", "logout", "status", "search", "get", "ask", "code", "annotate"]),
-	model: new Set(["list", "login", "logout", "set", "tier"]),
-	packages: new Set(["list", "install", "update"]),
+	mcp: new Set(["add", "remove", "list", "login", "logout", "help"]),
+	model: new Set(["list", "login", "logout", "set", "tier", "help"]),
+	packages: new Set(["list", "install", "remove", "rm", "uninstall"]),
 	search: new Set(["status", "set", "clear"]),
 	setup: new Set(["preview"]),
 };
@@ -199,31 +201,55 @@ export async function shutdownPostHogTelemetry(): Promise<void> {
 }
 
 export function getCliTelemetryMetadata(args: string[], options: { knownCommands?: Iterable<string> } = {}): TelemetryProperties {
-	const flagValue = (flag: string) => {
-		for (let i = 0; i < args.length; i += 1) {
-			if (args[i] === flag) return args[i + 1];
-			if (args[i]!.startsWith(`${flag}=`)) return args[i]!.slice(flag.length + 1);
-		}
-		return undefined;
-	};
-	const hasFlag = (flag: string) => args.includes(flag) || args.some((a) => a.startsWith(`${flag}=`));
 	const positionals: string[] = [];
+	const seenFlags = new Set<string>();
+	const flagValues = new Map<string, string>();
 	for (let i = 0; i < args.length; i += 1) {
 		const arg = args[i]!;
 		if (arg === "--") break;
-		if (arg.startsWith("--")) { if (!arg.includes("=") && FLAGS_WITH_VALUES.has(arg)) i += 1; continue; }
-		if (!arg.startsWith("-")) positionals.push(arg);
+		if (arg.startsWith("--")) {
+			const eq = arg.indexOf("=");
+			if (eq !== -1) {
+				const flag = arg.slice(0, eq);
+				seenFlags.add(flag);
+				if (!flagValues.has(flag)) flagValues.set(flag, arg.slice(eq + 1));
+			} else {
+				seenFlags.add(arg);
+				if (FLAGS_WITH_VALUES.has(arg)) {
+					if (args[i + 1] !== undefined && !flagValues.has(arg)) flagValues.set(arg, args[i + 1]!);
+					i += 1;
+				}
+			}
+			continue;
+		}
+		if (arg.startsWith("-") && arg.length > 1) {
+			seenFlags.add(arg);
+			if (FLAGS_WITH_VALUES.has(arg)) {
+				if (args[i + 1] !== undefined && !flagValues.has(arg)) flagValues.set(arg, args[i + 1]!);
+				i += 1;
+			}
+			continue;
+		}
+		positionals.push(arg);
 	}
 	const known = new Set([...DEFAULT_COMMAND_NAMES, ...(options.knownCommands ?? [])]);
-	const command = positionals[0] && known.has(positionals[0]) ? positionals[0] : hasFlag("--version") ? "version" : hasFlag("--help") ? "help" : hasFlag("--doctor") ? "doctor" : "chat";
-	const modeRaw = flagValue("--mode");
+	const command = positionals[0] && known.has(positionals[0])
+		? positionals[0]
+		: seenFlags.has("--version") || seenFlags.has("-v")
+			? "version"
+			: seenFlags.has("--help") || seenFlags.has("-h")
+				? "help"
+				: seenFlags.has("--doctor")
+					? "doctor"
+					: "chat";
+	const modeRaw = flagValues.get("--mode");
 	return {
 		command,
 		subcommand: positionals[1] && SAFE_SUBCOMMANDS[command]?.has(positionals[1]) ? positionals[1] : undefined,
 		mode: modeRaw === "text" || modeRaw === "json" || modeRaw === "rpc" ? modeRaw : undefined,
-		has_prompt: Boolean(flagValue("--prompt")),
-		has_model_override: Boolean(flagValue("--model")),
-		has_service_tier_override: Boolean(flagValue("--service-tier")),
-		new_session: hasFlag("--new-session"),
+		has_prompt: Boolean(flagValues.get("--prompt") || flagValues.get("-p")),
+		has_model_override: Boolean(flagValues.get("--model")),
+		has_service_tier_override: Boolean(flagValues.get("--service-tier")),
+		new_session: seenFlags.has("--new-session"),
 	};
 }
