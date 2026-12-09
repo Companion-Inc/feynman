@@ -1,6 +1,6 @@
 {
   "name": "@companion-ai/feynman",
-  "version": "0.5.80",
+  "version": "0.5.81",
   "description": "The open source AI research agent.",
   "license": "MIT",
   "type": "module",

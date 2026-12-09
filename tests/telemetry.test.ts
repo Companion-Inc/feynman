@@ -5,6 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { gunzipSync } from "node:zlib";
 
+import { topLevelCommandNames } from "../metadata/commands.mjs";
 import {
 	DEFAULT_POSTHOG_HOST,
 	DEFAULT_POSTHOG_PROJECT_ID,
@@ -220,6 +221,42 @@ test("getCliTelemetryMetadata keeps whitelisted workflow commands and safe subco
 	assert.equal(unknownSubcommand.subcommand, undefined);
 	assert.equal(knownSubcommand.command, "model");
 	assert.equal(knownSubcommand.subcommand, "list");
+});
+
+test("getCliTelemetryMetadata stays in sync with topLevelCommandNames, packages/mcp/model subcommands, and value flags", () => {
+	for (const name of topLevelCommandNames) {
+		assert.equal(getCliTelemetryMetadata([name]).command, name);
+	}
+	assert.deepEqual(
+		["list", "install", "remove", "rm", "uninstall"].map((sub) => getCliTelemetryMetadata(["packages", sub]).subcommand),
+		["list", "install", "remove", "rm", "uninstall"],
+	);
+	assert.equal(getCliTelemetryMetadata(["packages", "update"]).subcommand, undefined);
+	assert.deepEqual(
+		["add", "remove", "list", "login", "logout", "help"].map((sub) => getCliTelemetryMetadata(["mcp", sub, "zotero"]).subcommand),
+		["add", "remove", "list", "login", "logout", "help"],
+	);
+	assert.equal(getCliTelemetryMetadata(["mcp", "private-server"]).subcommand, undefined);
+	assert.equal(getCliTelemetryMetadata(["model", "help"]).subcommand, "help");
+
+	const withValueFlags = getCliTelemetryMetadata(["--tui-mode", "regular", "--session", "help", "--fork", "status", "packages", "remove", "memory"]);
+	assert.equal(withValueFlags.command, "packages");
+	assert.equal(withValueFlags.subcommand, "remove");
+
+	const shortPrompt = getCliTelemetryMetadata(["-p", "help"]);
+	assert.equal(shortPrompt.command, "chat");
+	assert.equal(shortPrompt.has_prompt, true);
+
+	assert.equal(getCliTelemetryMetadata(["--prompt", "--version"]).command, "chat");
+	assert.equal(getCliTelemetryMetadata(["--", "--version"]).command, "chat");
+	assert.equal(getCliTelemetryMetadata(["-v"]).command, "version");
+	assert.equal(getCliTelemetryMetadata(["-h"]).command, "help");
+});
+
+test(".env.example omits removed FEYNMAN_FETCH_CACHE_DIR and PI_OTEL_CAPTURE_CONTENT variables", () => {
+	const envExample = readFileSync(".env.example", "utf8");
+	assert.equal(envExample.includes("FEYNMAN_FETCH_CACHE_DIR"), false);
+	assert.equal(envExample.includes("PI_OTEL_CAPTURE_CONTENT"), false);
 });
 
 test("getCliTelemetryMetadata does not treat double-dash prompt text as a command", () => {
