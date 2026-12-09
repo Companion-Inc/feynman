@@ -595,17 +595,15 @@ test("buildModelStatusSnapshotFromRecords flags an invalid current model and sug
 	assert.ok(snapshot.guidance.some((line) => line.includes("Configured default model is unavailable")));
 });
 
-test("chooseRecommendedModel prefers MiniMax M3 when that is the authenticated provider", async () => {
-	await withoutModelEnv(async () => {
-		const authPath = createAuthPath({
-			minimax: { type: "api_key", key: "minimax-test-key" },
+for (const provider of ["minimax", "minimax-cn"]) {
+	test(`chooseRecommendedModel prefers MiniMax M4 when authenticated with ${provider}`, async () => {
+		await withoutModelEnv(async () => {
+			const authPath = createAuthPath({ [provider]: { type: "api_key", key: "minimax-test-key" } });
+			const recommendation = await chooseRecommendedModel(authPath);
+			assert.equal(recommendation?.spec, `${provider}/MiniMax-M4`);
 		});
-
-		const recommendation = await chooseRecommendedModel(authPath);
-
-		assert.equal(recommendation?.spec, "minimax/MiniMax-M3");
 	});
-});
+}
 
 test("chooseRecommendedModel prefers kimi-for-coding when Kimi Coding is the authenticated provider", async () => {
 	await withoutModelEnv(async () => {

@@ -43,6 +43,8 @@ const RESEARCH_MODEL_PREFERENCES: ResearchModelPreference[] = [
 	exactModel("opencode-go/glm-5.1", "good OpenCode Go fallback for GLM-backed research work"),
 	exactModel("opencode-go/minimax-m2.7", "good OpenCode Go fallback for MiniMax-backed research work"),
 	familyModel("openrouter", /^openai\/gpt-\d+(?:\.\d+)*(?:-.+)?$/i, "newest OpenRouter OpenAI GPT fallback when direct OpenAI access is unavailable"),
+	exactModel("minimax/MiniMax-M4", "MiniMax flagship for research synthesis"),
+	exactModel("minimax-cn/MiniMax-M4", "MiniMax flagship for research synthesis"),
 	exactModel("minimax/MiniMax-M3", "good fallback when MiniMax is the available research model"),
 	exactModel("minimax/MiniMax-M3.1-Flash", "fast MiniMax fallback when MiniMax is the available research model"),
 	exactModel("minimax/MiniMax-M2.7", "good fallback when MiniMax is the available research model"),

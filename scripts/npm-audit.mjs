@@ -7,11 +7,11 @@ import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 
 // Advisories that cannot be fixed here, with why and what removes each.
-// Pi 1.8.0 pins minimatch 11.0.9 exactly. `dependents` keeps this copy allowed
+// Pi 1.9.0 pins minimatch 11.0.9 exactly. `dependents` keeps this copy allowed
 // only while Pi's pin is why it is installed. Remove once Pi releases with
 // minimatch >= 11.0.10.
 const PINNED_MINIMATCH = {
-	reason: "minimatch 11.0.9 pinned by Pi 1.8.0",
+	reason: "minimatch 11.0.9 pinned by Pi 1.9.0",
 	nodes: /(^|\/)node_modules\/(@earendil-works\/pi-coding-agent\/node_modules\/)?minimatch$/,
 	dependents: /(^|\/)node_modules\/@earendil-works\/pi-coding-agent$/,
 	requires: /(^|\/)node_modules\/@earendil-works\/pi-coding-agent$/,
