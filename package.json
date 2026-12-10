@@ -1,6 +1,6 @@
 {
   "name": "@companion-ai/feynman",
-  "version": "0.5.81",
+  "version": "0.5.82",
   "description": "The open source AI research agent.",
   "license": "MIT",
   "type": "module",
@@ -80,10 +80,10 @@
   "dependencies": {
     "@clack/prompts": "^1.8.1",
     "@companion-ai/alpha-hub": "0.1.7",
-    "@earendil-works/pi-codemode": "1.8.0",
-    "@earendil-works/pi-mcp": "1.8.0",
-    "@earendil-works/pi-schema": "1.8.0",
-    "@earendil-works/pi-telemetry": "1.8.0",
+    "@earendil-works/pi-codemode": "1.9.0",
+    "@earendil-works/pi-mcp": "1.9.0",
+    "@earendil-works/pi-schema": "1.9.0",
+    "@earendil-works/pi-telemetry": "1.9.0",
     "fast-xml-parser": "5.12.1",
     "pi-btw": "0.9.0",
     "pi-docparser": "4.0.0",
@@ -93,9 +93,9 @@
     "undici": "^8.12.3"
   },
   "peerDependencies": {
-    "@earendil-works/pi-agent-core": "1.8.0",
-    "@earendil-works/pi-ai": "1.8.0",
-    "@earendil-works/pi-coding-agent": "1.8.0",
+    "@earendil-works/pi-agent-core": "1.9.0",
+    "@earendil-works/pi-ai": "1.9.0",
+    "@earendil-works/pi-coding-agent": "1.9.0",
     "@earendil-works/pi-tui": "*",
     "typebox": "*"
   },
