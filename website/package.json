@@ -42,7 +42,9 @@
     "svgo": "4.1.0",
     "systeminformation": "5.33.18",
     "minimatch": "11.0.10",
-    "astro": "7.4.12"
+    "astro": "7.4.12",
+    "css-select": "7.0.0",
+    "css-what": "8.1.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.10",

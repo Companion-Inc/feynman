@@ -270,25 +270,42 @@ test("buildModelStatusSnapshotFromRecords sorts OpenCode providers with first-cl
 	]);
 });
 
-test("buildModelStatusSnapshotFromRecords prefers MiniMax M3 over M3.1 Flash and M2.7", () => {
+test("buildModelStatusSnapshotFromRecords prefers MiniMax M4 over M3, M3.1 Flash, and M2.7", () => {
 	const snapshot = buildModelStatusSnapshotFromRecords(
 		[
 			{ provider: "minimax", id: "MiniMax-M2.7" },
 			{ provider: "minimax", id: "MiniMax-M3" },
 			{ provider: "minimax", id: "MiniMax-M3.1-Flash" },
+			{ provider: "minimax", id: "MiniMax-M4" },
 		],
 		[
 			{ provider: "minimax", id: "MiniMax-M2.7" },
 			{ provider: "minimax", id: "MiniMax-M3" },
 			{ provider: "minimax", id: "MiniMax-M3.1-Flash" },
+			{ provider: "minimax", id: "MiniMax-M4" },
 		],
 		undefined,
 	);
 
-	assert.equal(snapshot.availableModels[0], "minimax/MiniMax-M3");
-	assert.equal(snapshot.availableModels[1], "minimax/MiniMax-M3.1-Flash");
-	assert.equal(snapshot.availableModels[2], "minimax/MiniMax-M2.7");
-	assert.equal(snapshot.recommended, "minimax/MiniMax-M3");
+	assert.equal(snapshot.availableModels[0], "minimax/MiniMax-M4");
+	assert.equal(snapshot.availableModels[1], "minimax/MiniMax-M3");
+	assert.equal(snapshot.availableModels[2], "minimax/MiniMax-M3.1-Flash");
+	assert.equal(snapshot.availableModels[3], "minimax/MiniMax-M2.7");
+	assert.equal(snapshot.recommended, "minimax/MiniMax-M4");
+});
+
+test("buildModelStatusSnapshotFromRecords labels Google AI Ultra and prefers Gemini 4 over Flash-Lite", () => {
+	const models = [
+		{ provider: "google-ai-ultra", id: "gemini-3.5-flash-lite" },
+		{ provider: "google-ai-ultra", id: "gemini-4-carbon" },
+		{ provider: "google-ai-ultra", id: "gemini-4-neon" },
+	];
+	const snapshot = buildModelStatusSnapshotFromRecords(models, models, undefined);
+
+	assert.equal(snapshot.providers[0]?.id, "google-ai-ultra");
+	assert.equal(snapshot.providers[0]?.label, "Google AI Ultra");
+	assert.match(snapshot.recommended ?? "", /^google-ai-ultra\/gemini-4-/);
+	assert.equal(snapshot.availableModels[snapshot.availableModels.length - 1], "google-ai-ultra/gemini-3.5-flash-lite");
 });
 
 test("buildModelStatusSnapshotFromRecords sets currentValid false when current model is not in available list", () => {

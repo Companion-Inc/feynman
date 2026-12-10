@@ -7,17 +7,30 @@ import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 
 // Advisories that cannot be fixed here, with why and what removes each.
-// Pi 1.8.0 pins minimatch 11.0.9 exactly. `dependents` keeps this copy allowed
+// Pi 1.9.0 pins minimatch 11.0.9 exactly. `dependents` keeps this copy allowed
 // only while Pi's pin is why it is installed. Remove once Pi releases with
 // minimatch >= 11.0.10.
 const PINNED_MINIMATCH = {
-	reason: "minimatch 11.0.9 pinned by Pi 1.8.0",
+	reason: "minimatch 11.0.9 pinned by Pi 1.9.0",
 	nodes: /(^|\/)node_modules\/(@earendil-works\/pi-coding-agent\/node_modules\/)?minimatch$/,
 	dependents: /(^|\/)node_modules\/@earendil-works\/pi-coding-agent$/,
 	requires: /(^|\/)node_modules\/@earendil-works\/pi-coding-agent$/,
 };
+// pi-web-access 0.48.0 depends on linkedom ^0.16.0, which pulls css-select
+// 5.2.2 -> css-what 6.2.2 (defuddle's linkedom 0.18.x resolves css-select 7 ->
+// css-what 8.1.0 and is intentionally NOT matched here). Remove once
+// pi-web-access updates linkedom to >= 0.18.13 (css-select 7 / css-what >= 8.1.0).
+const PINNED_CSS_WHAT = {
+	reason: "css-what 6.2.2 via pi-web-access 0.48.0 -> linkedom 0.16.x -> css-select 5.2.2",
+	nodes: /(^|\/)node_modules\/(pi-web-access\/node_modules\/)?(linkedom\/node_modules\/)?(css-select\/node_modules\/)?css-what$/,
+	dependents: /(^|\/)node_modules\/(pi-web-access\/node_modules\/)?(linkedom\/node_modules\/)?css-select$/,
+	requires: /(^|\/)node_modules\/(pi-web-access\/node_modules\/)?(linkedom\/node_modules\/)?css-select$/,
+};
 const ALLOWED_ADVISORIES = {
 	"GHSA-3924-r96c-gp9w": PINNED_MINIMATCH,
+	"GHSA-4x64-245j-54h4": PINNED_CSS_WHAT,
+	"GHSA-2xp8-p559-r942": PINNED_CSS_WHAT,
+	"GHSA-9j36-46c5-8qff": PINNED_CSS_WHAT,
 };
 
 // Run npm inside the target prefix directory so `npm audit` and `npm query`
