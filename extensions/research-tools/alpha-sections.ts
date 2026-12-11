@@ -9,6 +9,9 @@ const SECTION_ALIASES: Record<string, string[]> = {
 	conclusion: ["conclusion", "conclusions", "closing"],
 };
 
+const HEADING_LINE = /^\s*(?:#{1,6}\s*)?(?:[0-9]+(?:\.[0-9]+)*\s+)?[A-Za-z][A-Za-z\s\-/]{2,80}:?\s*$/;
+const END_MATTER = /^(?:references|bibliography|acknowledg(?:e)?ments|appendi(?:ces|x)(?: [a-z])?):?$/i;
+
 type SectionMap = Record<string, unknown>;
 export type ExtractPaperSectionsResult = { requested: string[]; selected: SectionMap; missing: string[] };
 
@@ -42,18 +45,43 @@ function pickObjectSections(content: unknown, requested: string[]): SectionMap {
 function pickTextSections(content: string, requested: string[]): SectionMap {
 	const selected: SectionMap = {};
 	const buffers = new Map<string, string[]>();
-	let activeSection: string | undefined;
+	let active: { section: string; depth?: number; lines: string[] } | undefined;
+	let fence: string | undefined;
 	for (const line of content.split(/\r?\n/)) {
-		const maybeSection = canonicalizeSection(line);
-		if (maybeSection && requested.includes(maybeSection)) {
-			activeSection = maybeSection;
-			if (!buffers.has(maybeSection)) buffers.set(maybeSection, []);
+		const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+		if (fence || marker) {
+			active?.lines.push(line);
+			if (fence) {
+				if (marker?.[1].startsWith(fence) && !marker[2].trim()) fence = undefined;
+			} else if (marker && (marker[1].startsWith("~") || !marker[2].includes("`"))) {
+				fence = marker[1];
+			}
 			continue;
 		}
-		if (activeSection && /^\s*(?:#{1,6}\s*)?(?:[0-9]+(?:\.[0-9]+)*\s+)?[A-Za-z][A-Za-z\s\-/]{2,80}:?\s*$/.test(line)) {
-			activeSection = undefined;
+
+		const depth = /^ {0,3}(#{1,6})(?:[ \t]+|$)/.exec(line)?.[1].length;
+		const section = canonicalizeSection(line);
+		if (active?.depth !== undefined) {
+			// Converters can mix ATX headings with plain or differently nested peer sections.
+			const otherSection = section !== undefined && section !== active.section;
+			const isBody = depth === undefined
+				? !(HEADING_LINE.test(line) && (otherSection || /^\s*\d+\s+[A-Z]/.test(line) || END_MATTER.test(line.trim())))
+				: depth > active.depth && !otherSection;
+			if (isBody) {
+				active.lines.push(line);
+				continue;
+			}
+			active = undefined;
 		}
-		if (activeSection) buffers.get(activeSection)?.push(line);
+		if (section && requested.includes(section)) {
+			const lines = buffers.get(section) ?? [];
+			buffers.set(section, lines);
+			active = { section, depth, lines };
+		} else if (active && HEADING_LINE.test(line)) {
+			active = undefined;
+		} else {
+			active?.lines.push(line);
+		}
 	}
 	for (const section of requested) {
 		const body = (buffers.get(section) ?? []).join("\n").trim();

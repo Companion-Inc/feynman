@@ -61,6 +61,47 @@ test("extractPaperSections parses heading-based sections from text content", () 
 	assert.deepEqual(result.missing, ["limitations"]);
 });
 
+test("extractPaperSections keeps Markdown subsections and wrapped evidence until the next section", () => {
+	const results = [
+		"### 3.1 Retrieval benchmark",
+		"We compared two index sizes",
+		"on the same held-out corpus.",
+		"",
+		"#### Per-language measurements",
+		"The larger index recovered 92 documents.",
+		"```text",
+		"## Discussion",
+		"```",
+		"",
+		"### Performance",
+		"Latency fell by five milliseconds.",
+		"### Runtime",
+		"The smaller index ran on one core.",
+	].join("\n");
+	const content = ["## 3 Results", results, "## References (selected)", "An unrelated bibliography entry."].join("\n");
+
+	const result = extractPaperSections(content, "results");
+	assert.deepEqual(result.selected, { results });
+	assert.deepEqual(result.missing, []);
+});
+
+test("extractPaperSections still separates unmarked paper headings", () => {
+	const content = "3 Results\nThe model recovered 92 documents.\n4 References\nSome other entry.";
+	assert.deepEqual(extractPaperSections(content, "results").selected, { results: "The model recovered 92 documents." });
+});
+
+test("extractPaperSections separates unmarked peer sections after a Markdown heading", () => {
+	for (const heading of ["Discussion", "4 Discussion"]) {
+		const content = ["## 3 Results", "We retrieved 92 documents.", heading, "The index took longer to build."].join("\n");
+		assert.deepEqual(extractPaperSections(content, undefined, ["results", "discussion"]).selected, {
+			results: "We retrieved 92 documents.",
+			discussion: "The index took longer to build.",
+		});
+	}
+	const content = "## Results\nWe retrieved 92 documents.\n4 References\nSome other entry.";
+	assert.deepEqual(extractPaperSections(content, "results").selected, { results: "We retrieved 92 documents." });
+});
+
 test("extractPaperSections ignores unknown section names", () => {
 	const result = extractPaperSections({ abstract: "x" }, "not-a-section", ["abstract", "UNKNOWN"]);
 
