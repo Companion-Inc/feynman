@@ -12,11 +12,11 @@ const NON_PREMIUM_PRO_MODEL_IDS = new Set(["accounts/fireworks/models/deepseek-v
 const PROVIDER_LABELS: Record<string, string> = {
 	anthropic: "Anthropic", openai: "OpenAI", "openai-codex": "OpenAI Codex", openrouter: "OpenRouter", google: "Google",
 	"google-ai-ultra": "Google AI Ultra", "google-gemini-cli": "Google Gemini CLI", zai: "Z.AI / GLM", minimax: "MiniMax", "minimax-cn": "MiniMax (China)",
-	"github-copilot": "GitHub Copilot", "vercel-ai-gateway": "Vercel AI Gateway", opencode: "OpenCode", "opencode-go": "OpenCode Go",
+	"github-copilot": "GitHub Copilot", "vercel-ai-gateway": "Vercel AI Gateway", opencode: "OpenCode", "opencode-go": "OpenCode Go", radius: "Radius",
 	"kimi-coding": "Kimi / Moonshot", xai: "xAI", groq: "Groq", mistral: "Mistral", cerebras: "Cerebras",
 	huggingface: "Hugging Face", "amazon-bedrock": "Amazon Bedrock", azure: "Azure OpenAI", litellm: "LiteLLM Proxy",
 };
-const PROVIDER_SORT_ORDER = ["anthropic", "openai", "openai-codex", "opencode", "opencode-go", "google", "google-ai-ultra", "openrouter", "zai", "kimi-coding", "minimax", "minimax-cn", "github-copilot", "vercel-ai-gateway"];
+const PROVIDER_SORT_ORDER = ["anthropic", "openai", "openai-codex", "opencode", "opencode-go", "radius", "google", "google-ai-ultra", "openrouter", "zai", "kimi-coding", "minimax", "minimax-cn", "github-copilot", "vercel-ai-gateway"];
 const GPT_SUFFIX_RANK: Record<string, number> = { terra: 0, "chat-latest": 2, "codex-max": 3, codex: 4, "codex-mini": 8, luna: 9, mini: 9, nano: 10 };
 
 const modelSpec = (m: ModelRecord) => `${m.provider}/${m.id}`;
@@ -31,6 +31,9 @@ const RESEARCH_MODEL_PREFERENCES: ResearchModelPreference[] = [
 	familyModel("opencode", /^claude-opus-\d+(?:-\d+)*$/i, "newest OpenCode Zen Claude Opus model for source-heavy research work"),
 	familyModel("opencode", /^claude-sonnet-\d+(?:-\d+)*$/i, "newest OpenCode Zen Claude Sonnet model for iterative research work"),
 	familyModel("opencode", /^gpt-\d+(?:\.\d+)*(?:-.+)?$/i, "newest OpenCode Zen GPT fallback when direct OpenAI access is unavailable"),
+	familyModel("radius", /^claude-opus-\d+(?:-\d+)*$/i, "newest Radius Claude Opus model for source-heavy research work"),
+	familyModel("radius", /^claude-sonnet-\d+(?:-\d+)*$/i, "newest Radius Claude Sonnet model for iterative research work"),
+	familyModel("radius", /^gpt-\d+(?:\.\d+)*(?:-.+)?$/i, "newest Radius GPT fallback when direct OpenAI access is unavailable"),
 	familyModel("github-copilot", /^claude-opus-\d+(?:[.-]\d+)*$/i, "newest Claude Opus model available through GitHub Copilot"),
 	familyModel("github-copilot", /^claude-sonnet-\d+(?:[.-]\d+)*$/i, "newest Claude Sonnet model available through GitHub Copilot"),
 	familyModel("github-copilot", /^gpt-\d+(?:\.\d+)*(?:-.+)?$/i, "newest GPT model available through GitHub Copilot"),
@@ -79,7 +82,7 @@ function currentFamilyPreference(model: ModelRecord): CurrentFamilyPreference | 
 		};
 	}
 	const gpt = /^(?:openai\/)?gpt-(\d+(?:\.\d+)*)(?:-(.+))?$/i.exec(model.id);
-	if (gpt && ((model.provider === "openrouter" && model.id.toLowerCase().startsWith("openai/")) || (!model.id.includes("/") && ["openai", "openai-codex", "opencode", "github-copilot"].includes(model.provider)))) {
+	if (gpt && ((model.provider === "openrouter" && model.id.toLowerCase().startsWith("openai/")) || (!model.id.includes("/") && ["openai", "openai-codex", "opencode", "radius", "github-copilot"].includes(model.provider)))) {
 		const suffix = gpt[2]?.toLowerCase();
 		return {
 			family: model.provider === "openrouter" ? "openrouter/openai-gpt" : `${model.provider}/gpt`,
@@ -89,7 +92,7 @@ function currentFamilyPreference(model: ModelRecord): CurrentFamilyPreference | 
 		};
 	}
 	const gemini = /^gemini-(\d+(?:\.\d+)*)(?:-(.+))?$/i.exec(model.id);
-	if (gemini && (model.provider === "google" || model.provider === "google-ai-ultra" || model.provider === "opencode")) {
+	if (gemini && (model.provider === "google" || model.provider === "google-ai-ultra" || model.provider === "opencode" || model.provider === "radius")) {
 		const s = gemini[2]?.toLowerCase();
 		return {
 			family: `${model.provider}/gemini`,
