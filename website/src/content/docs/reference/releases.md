@@ -7,6 +7,11 @@ order: 4
 
 This page summarizes what changed in recent Feynman releases. GitHub releases use the same version-specific notes from the repository `RELEASES.md` file.
 
+## v0.5.83 - 2026-12-13
+
+- **Pi 1.10.0 and Radius model ranking.** Updates Pi and its sibling packages to 1.10.0 (including 1.9.1), adding GPT-6.3 Astra (`gpt-6.3-astra`) on `openai` and `openai-codex`, Radius memberships (`/login radius` and `RADIUS_API_KEY`), chat-template thinking levels for `llama.cpp`, faster long-transcript rendering and non-ASCII wrapping in regular mode, non-blocking pending MCP namespaces in codemode (`pi.registerPendingNamespace()`), and fixes for stale `model` system-prompt sections after model switches, symlinked `AGENTS.md` / extension deduplication, exported session cost totals, and stdio MCP shutdown hangs. Adds Radius provider labeling, `RADIUS_API_KEY` login hints, and research model ranking so Radius accounts recommend `radius/claude-opus-5-5` instead of falling back alphabetically to `radius/claude-haiku-4-5`.
+- **pi-btw 0.10.0.** Updates `/btw` side conversations to 0.10.0, adding foldable thinking blocks (`ctrl+t` or click in fullscreen, following `hideThinkingBlock`) and foldable tool results (`ctrl+o` or click in fullscreen, with a 5-row preview and the main session's 2000-line / 50 KB output cap).
+
 ## v0.5.82 - 2026-12-10
 
 - **Pi 1.9.0, MiniMax M4, and Google AI Ultra support.** Updates Pi and its sibling packages to 1.9.0, adding Google AI Ultra plan sign-in (`/login google-ai-ultra` for Gemini 4 Hydrogen, Neon, Carbon, and Gemini 3.5 Flash-Lite), codemode `api()` lookup with a shorter tool description and `codemode` system prompt section, ranked and labelled `/model` entries for `llama.cpp` and custom providers, `pi.getAllTools()` `outputSchema`, and fixes for `LLAMA_BASE_URL` catalog refresh, invalid `keybindings.json` warnings, and MCP stdio/OAuth edge cases. Recommends MiniMax M4 when authenticated with global (`minimax`) or China (`minimax-cn`) MiniMax accounts (thanks to @octo-patch, #396), and adds `opencode-go/minimax-m4` and `google-ai-ultra` Gemini 4 preference ranking.

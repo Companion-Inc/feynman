@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
-import { buildModelStatusSnapshotFromRecords, isProClassModelSpec } from "../src/model/catalog.js";
+import { buildModelStatusSnapshotFromRecords, getSupportedModelRecords, isProClassModelSpec } from "../src/model/catalog.js";
+import { resolveModelProviderForCommand } from "../src/model/commands.js";
 
 test("buildModelStatusSnapshotFromRecords returns empty guidance when model is set and valid", () => {
 	const snapshot = buildModelStatusSnapshotFromRecords(
@@ -306,6 +310,35 @@ test("buildModelStatusSnapshotFromRecords labels Google AI Ultra and prefers Gem
 	assert.equal(snapshot.providers[0]?.label, "Google AI Ultra");
 	assert.match(snapshot.recommended ?? "", /^google-ai-ultra\/gemini-4-/);
 	assert.equal(snapshot.availableModels[snapshot.availableModels.length - 1], "google-ai-ultra/gemini-3.5-flash-lite");
+});
+
+test("buildModelStatusSnapshotFromRecords labels Radius and prefers Claude Opus over Haiku", () => {
+	const models = [
+		{ provider: "radius", id: "claude-haiku-4-5" },
+		{ provider: "radius", id: "gpt-6.1-terra" },
+		{ provider: "radius", id: "claude-sonnet-5-5" },
+		{ provider: "radius", id: "claude-opus-5-5" },
+	];
+	const snapshot = buildModelStatusSnapshotFromRecords(models, models, undefined);
+
+	assert.equal(snapshot.providers[0]?.id, "radius");
+	assert.equal(snapshot.providers[0]?.label, "Radius");
+	assert.equal(snapshot.recommended, "radius/claude-opus-5-5");
+	assert.deepEqual(snapshot.availableModels, [
+		"radius/claude-opus-5-5",
+		"radius/claude-sonnet-5-5",
+		"radius/gpt-6.1-terra",
+		"radius/claude-haiku-4-5",
+	]);
+});
+
+test("Pi 1.10.0 exposes GPT-6.3 Astra on openai and openai-codex and resolves radius OAuth login", async () => {
+	const authPath = join(mkdtempSync(join(tmpdir(), "feynman-cat-auth-")), "auth.json");
+	writeFileSync(authPath, "{}\n", "utf8");
+	const supported = new Set((await getSupportedModelRecords(authPath)).map((m) => `${m.provider}/${m.id}`));
+	assert.equal(supported.has("openai/gpt-6.3-astra"), true);
+	assert.equal(supported.has("openai-codex/gpt-6.3-astra"), true);
+	assert.deepEqual(await resolveModelProviderForCommand(authPath, "radius"), { kind: "oauth", id: "radius" });
 });
 
 test("buildModelStatusSnapshotFromRecords sets currentValid false when current model is not in available list", () => {
