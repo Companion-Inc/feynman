@@ -4,6 +4,10 @@ This file is the public release history for Feynman. Keep entries user-facing: w
 
 GitHub release notes are generated from the matching `## vX.Y.Z` section in this file.
 
+## v0.5.84 - 2026-12-14
+
+- **Preserve subsections and wrapped prose in focused `alpha_get_paper` reads.** Fixes Markdown section extraction in `alpha_get_paper` so requesting a section such as `results` keeps nested subheadings (for example `### 3.1 Retrieval benchmark`), wrapped English prose, ordered lists, and fenced code blocks containing heading-like lines until the next peer section or end-matter boundary, instead of marking the section missing and falling back to the full paper with bibliography. Thanks to @ReLHHH (#400).
+
 ## v0.5.83 - 2026-12-13
 
 - **Pi 1.10.0 and Radius model ranking.** Updates Pi and its sibling packages to 1.10.0 (including 1.9.1), adding GPT-6.3 Astra (`gpt-6.3-astra`) on `openai` and `openai-codex`, Radius memberships (`/login radius` and `RADIUS_API_KEY`), chat-template thinking levels for `llama.cpp`, faster long-transcript rendering and non-ASCII wrapping in regular mode, non-blocking pending MCP namespaces in codemode (`pi.registerPendingNamespace()`), and fixes for stale `model` system-prompt sections after model switches, symlinked `AGENTS.md` / extension deduplication, exported session cost totals, and stdio MCP shutdown hangs. Adds Radius provider labeling, `RADIUS_API_KEY` login hints, and research model ranking so Radius accounts recommend `radius/claude-opus-5-5` instead of falling back alphabetically to `radius/claude-haiku-4-5`.
