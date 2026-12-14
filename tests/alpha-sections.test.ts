@@ -102,6 +102,17 @@ test("extractPaperSections separates unmarked peer sections after a Markdown hea
 	assert.deepEqual(extractPaperSections(content, "results").selected, { results: "We retrieved 92 documents." });
 });
 
+test("extractPaperSections preserves ordered lists inside dotted ATX sections", () => {
+	const results = [
+		"Key findings:",
+		"1. Higher recall on long queries",
+		"2. Lower latency on short queries",
+	].join("\n");
+	const content = ["## 3. Results", results, "## 4. Discussion", "Discussion body."].join("\n");
+
+	assert.deepEqual(extractPaperSections(content, "results").selected, { results });
+});
+
 test("extractPaperSections ignores unknown section names", () => {
 	const result = extractPaperSections({ abstract: "x" }, "not-a-section", ["abstract", "UNKNOWN"]);
 
