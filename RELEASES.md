@@ -4,6 +4,10 @@ This file is the public release history for Feynman. Keep entries user-facing: w
 
 GitHub release notes are generated from the matching `## vX.Y.Z` section in this file.
 
+## v0.5.85 - 2026-12-15
+
+- **pi-btw 0.10.1.** Updates `/btw` side conversations to 0.10.1, fixing doubled backslashes in tool call argument previews and skipping redundant hidden transcript widget rebuilds on every streamed event.
+
 ## v0.5.84 - 2026-12-14
 
 - **Preserve subsections and wrapped prose in focused `alpha_get_paper` reads.** Fixes Markdown section extraction in `alpha_get_paper` so requesting a section such as `results` keeps nested subheadings (for example `### 3.1 Retrieval benchmark`), wrapped English prose, ordered lists, and fenced code blocks containing heading-like lines until the next peer section or end-matter boundary, instead of marking the section missing and falling back to the full paper with bibliography. Thanks to @ReLHHH (#400).
