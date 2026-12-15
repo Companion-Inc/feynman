@@ -1,6 +1,6 @@
 {
   "name": "@companion-ai/feynman",
-  "version": "0.5.84",
+  "version": "0.5.85",
   "description": "The open source AI research agent.",
   "license": "MIT",
   "type": "module",
@@ -85,7 +85,7 @@
     "@earendil-works/pi-schema": "1.10.0",
     "@earendil-works/pi-telemetry": "1.10.0",
     "fast-xml-parser": "5.12.1",
-    "pi-btw": "0.10.0",
+    "pi-btw": "0.10.1",
     "pi-docparser": "4.0.0",
     "pi-subagents": "0.90.0",
     "pi-web-access": "0.48.0",
