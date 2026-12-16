@@ -16,6 +16,15 @@ const PINNED_MINIMATCH = {
 	dependents: /(^|\/)node_modules\/@earendil-works\/pi-coding-agent$/,
 	requires: /(^|\/)node_modules\/@earendil-works\/pi-coding-agent$/,
 };
+// Pi 1.10.0 pins semver 7.8.5 exactly. `dependents` keeps this copy allowed
+// only while Pi's pin is why it is installed. Remove once Pi releases with
+// semver >= 7.8.6.
+const PINNED_SEMVER = {
+	reason: "semver 7.8.5 pinned by Pi 1.10.0",
+	nodes: /(^|\/)node_modules\/(@earendil-works\/pi-coding-agent\/node_modules\/)?semver$/,
+	dependents: /(^|\/)node_modules\/@earendil-works\/pi-coding-agent$/,
+	requires: /(^|\/)node_modules\/@earendil-works\/pi-coding-agent$/,
+};
 // pi-web-access 0.48.0 depends on linkedom ^0.16.0, which pulls css-select
 // 5.2.2 -> css-what 6.2.2 (defuddle's linkedom 0.18.x resolves css-select 7 ->
 // css-what 8.1.0 and is intentionally NOT matched here). Remove once
@@ -28,6 +37,7 @@ const PINNED_CSS_WHAT = {
 };
 const ALLOWED_ADVISORIES = {
 	"GHSA-3924-r96c-gp9w": PINNED_MINIMATCH,
+	"GHSA-rfgr-cjwv-66j6": PINNED_SEMVER,
 	"GHSA-4x64-245j-54h4": PINNED_CSS_WHAT,
 	"GHSA-2xp8-p559-r942": PINNED_CSS_WHAT,
 	"GHSA-9j36-46c5-8qff": PINNED_CSS_WHAT,
