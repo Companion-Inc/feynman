@@ -21,9 +21,12 @@
     ".feynman/themes/",
     "extensions/",
     "prompts/",
+    "commands/",
+    "agents/",
     "logo.mjs",
     "logo.d.mts",
     "scripts/check-node-version.mjs",
+    "scripts/check-omp-rpc.mjs",
     "scripts/check-pi-rpc.mjs",
     "scripts/install/",
     "skills/",
@@ -76,6 +79,14 @@
         "./.feynman/agents"
       ]
     }
+  },
+  "omp": {
+    "extensions": [
+      "./extensions/research-tools-omp.ts"
+    ],
+    "skills": [
+      "./skills"
+    ]
   },
   "dependencies": {
     "@clack/prompts": "^1.8.1",

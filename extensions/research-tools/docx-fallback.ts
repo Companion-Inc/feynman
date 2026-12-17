@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { inflateRawSync } from "node:zlib";
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionContext, ToolResultEvent, ToolResultEventResult } from "@earendil-works/pi-coding-agent";
 
 const XML_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 
@@ -46,7 +46,14 @@ export function docxText(file: Buffer): string | undefined {
 		.trim();
 }
 
-export function registerDocxFallback(pi: ExtensionAPI): void {
+type DocxFallbackApi = {
+	on(event: "tool_result", handler: (
+		event: Pick<ToolResultEvent, "toolName" | "isError" | "input" | "content">,
+		ctx: Pick<ExtensionContext, "cwd">,
+	) => ToolResultEventResult | undefined): void;
+};
+
+export function registerDocxFallback(pi: DocxFallbackApi): void {
 	pi.on("tool_result", (event, ctx) => {
 		if (event.toolName !== "document_parse" || !event.isError) return undefined;
 		const errorText = event.content.map((p) => (p.type === "text" ? p.text : "")).join("\n");

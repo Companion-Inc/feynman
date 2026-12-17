@@ -7,6 +7,10 @@ order: 4
 
 This page summarizes what changed in recent Feynman releases. GitHub releases use the same version-specific notes from the repository `RELEASES.md` file.
 
+## Unreleased
+
+- **Oh My Pi compatibility.** Load the Feynman research extension on OMP 19.7.1 with `/lit`, `/deepresearch`, native delegation, and a welcome card above the composer.
+
 ## v0.5.85 - 2026-12-15
 
 - **pi-btw 0.10.1.** Updates `/btw` side conversations to 0.10.1, fixing doubled backslashes in tool call argument previews and skipping redundant hidden transcript widget rebuilds on every streamed event.

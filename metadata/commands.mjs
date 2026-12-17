@@ -17,8 +17,8 @@ function parseFrontmatter(text) {
 	return frontmatter;
 }
 
-export function readPromptSpecs(appRoot) {
-	const dir = resolve(appRoot, "prompts");
+export function readPromptSpecs(appRoot, directory = "prompts") {
+	const dir = resolve(appRoot, directory);
 	return readdirSync(dir)
 		.filter((f) => f.endsWith(".md"))
 		.map((f) => {
@@ -27,7 +27,7 @@ export function readPromptSpecs(appRoot) {
 			return {
 				name: f.replace(/\.md$/, ""),
 				description: fm.description ?? "",
-				args: fm.args ?? "",
+				args: fm.args ?? fm["argument-hint"] ?? "",
 				section: fm.section ?? "Research Workflows",
 				topLevelCli: fm.topLevelCli === "true",
 			};

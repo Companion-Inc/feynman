@@ -36,7 +36,10 @@ async function collectArtifacts(cwd: string): Promise<{ label: string; path: str
 	return items.sort((a, b) => b.mtime - a.mtime);
 }
 
-export function registerInitCommand(pi: ExtensionAPI): void {
+export function registerInitCommand(
+	pi: Pick<ExtensionAPI, "registerCommand">,
+	{ logCommandAvailable = true } = {},
+): void {
 	pi.registerCommand("init", {
 		description: getExtensionCommandSpec("init")?.description ?? "Initialize AGENTS.md and session-log folders for a research project.",
 		handler: async (_args, ctx) => {
@@ -50,7 +53,7 @@ export function registerInitCommand(pi: ExtensionAPI): void {
 				const full = resolvePath(ctx.cwd, rel);
 				if (await pathExists(full)) skipped.push(rel);
 				else {
-					await writeFile(full, build(), "utf8");
+					await writeFile(full, build(logCommandAvailable), "utf8");
 					created.push(rel);
 				}
 			}
@@ -62,12 +65,15 @@ export function registerInitCommand(pi: ExtensionAPI): void {
 	});
 }
 
-export function registerOutputsCommand(pi: ExtensionAPI): void {
+export function registerOutputsCommand(
+	pi: Pick<ExtensionAPI, "registerCommand">,
+	{ workflowExamples = "/lit, /draft, /review, or /deepresearch" } = {},
+): void {
 	pi.registerCommand("outputs", {
 		description: "Browse all research artifacts (papers, outputs, experiments, notes).",
 		handler: async (_args, ctx) => {
 			const items = await collectArtifacts(ctx.cwd);
-			if (items.length === 0) return ctx.ui.notify("No artifacts found. Use /lit, /draft, /review, or /deepresearch to create some.", "info");
+			if (items.length === 0) return ctx.ui.notify(`No artifacts found. Use ${workflowExamples} to create some.`, "info");
 			const selected = await ctx.ui.select(`Artifacts (${items.length})`, items.map((i) => i.label));
 			const match = selected ? items.find((i) => i.label === selected) : undefined;
 			if (match) ctx.ui.setEditorText(`read ${match.path}`);

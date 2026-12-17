@@ -4,12 +4,19 @@ import { APP_ROOT } from "./shared.js";
 
 const SECTION_ORDER = ["Research Workflows", "Project & Session", "Setup", "Agents & Delegation", "Live Package Commands"];
 
-function buildHelpSections(pi: ExtensionAPI) {
-	const liveCommands = new Map(pi.getCommands().map((c) => [c.name, c]));
+type HelpOptions = {
+	commandNames?: Record<string, string>;
+	filePrompts?: ReturnType<typeof readPromptSpecs>;
+};
+
+function buildHelpSections(pi: Pick<ExtensionAPI, "getCommands">, { commandNames, filePrompts }: HelpOptions) {
+	const liveCommands = new Map<string, { description?: string }>(pi.getCommands().map((c) => [c.name, c]));
+	// OMP serves plugin file commands through its slash-command catalog, outside getCommands().
+	for (const prompt of filePrompts ?? []) liveCommands.set(prompt.name, prompt);
 	const sections = new Map<string, Array<{ usage: string; description: string }>>();
 	const owned = [
-		...readPromptSpecs(APP_ROOT).filter((e) => e.section !== "Internal"),
-		...extensionCommandSpecs.filter((e) => e.publicDocs),
+		...(filePrompts ?? readPromptSpecs(APP_ROOT)).filter((e) => e.section !== "Internal"),
+		...extensionCommandSpecs.filter((e) => e.publicDocs).map((e) => ({ ...e, name: commandNames?.[e.name] ?? e.name })),
 	];
 	for (const cmd of owned) {
 		const live = liveCommands.get(cmd.name);
@@ -22,18 +29,18 @@ function buildHelpSections(pi: ExtensionAPI) {
 	for (const group of livePackageCommandGroups) {
 		const commands = group.commands.flatMap((spec) => {
 			const live = liveCommands.get(spec.name);
-			return live && !ownedNames.has(live.name) ? [{ usage: spec.usage, description: live.description ?? "" }] : [];
+			return live && !ownedNames.has(spec.name) ? [{ usage: spec.usage, description: live.description ?? "" }] : [];
 		});
 		if (commands.length > 0) sections.set(group.title, commands);
 	}
 	return SECTION_ORDER.map((title) => ({ title, commands: sections.get(title) ?? [] })).filter((s) => s.commands.length > 0);
 }
 
-export function registerHelpCommand(pi: ExtensionAPI): void {
-	pi.registerCommand("help", {
+export function registerHelpCommand(pi: Pick<ExtensionAPI, "getCommands" | "registerCommand">, options: HelpOptions = {}): void {
+	pi.registerCommand(options.commandNames?.help ?? "help", {
 		description: getExtensionCommandSpec("help")?.description ?? "Show grouped Feynman commands and prefill the editor with a selected command.",
 		handler: async (_args, ctx) => {
-			const items = buildHelpSections(pi).flatMap((s) => [`--- ${s.title} ---`, ...s.commands.map((c) => `${c.usage} — ${c.description}`)]);
+			const items = buildHelpSections(pi, options).flatMap((s) => [`--- ${s.title} ---`, ...s.commands.map((c) => `${c.usage} — ${c.description}`)]);
 			const selected = await ctx.ui.select("Feynman Help", items);
 			if (!selected || selected.startsWith("---")) return;
 			const usage = selected.split(" — ")[0]!;
