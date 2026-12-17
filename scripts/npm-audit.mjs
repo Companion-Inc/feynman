@@ -25,12 +25,12 @@ const PINNED_SEMVER = {
 	dependents: /(^|\/)node_modules\/@earendil-works\/pi-coding-agent$/,
 	requires: /(^|\/)node_modules\/@earendil-works\/pi-coding-agent$/,
 };
-// pi-web-access 0.48.0 depends on linkedom ^0.16.0, which pulls css-select
+// pi-web-access 0.49.0 depends on linkedom ^0.16.0, which pulls css-select
 // 5.2.2 -> css-what 6.2.2 (defuddle's linkedom 0.18.x resolves css-select 7 ->
 // css-what 8.1.0 and is intentionally NOT matched here). Remove once
 // pi-web-access updates linkedom to >= 0.18.13 (css-select 7 / css-what >= 8.1.0).
 const PINNED_CSS_WHAT = {
-	reason: "css-what 6.2.2 via pi-web-access 0.48.0 -> linkedom 0.16.x -> css-select 5.2.2",
+	reason: "css-what 6.2.2 via pi-web-access 0.49.0 -> linkedom 0.16.x -> css-select 5.2.2",
 	nodes: /(^|\/)node_modules\/(pi-web-access\/node_modules\/)?(linkedom\/node_modules\/)?(css-select\/node_modules\/)?css-what$/,
 	dependents: /(^|\/)node_modules\/(pi-web-access\/node_modules\/)?(linkedom\/node_modules\/)?css-select$/,
 	requires: /(^|\/)node_modules\/(pi-web-access\/node_modules\/)?(linkedom\/node_modules\/)?css-select$/,
