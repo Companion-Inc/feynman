@@ -1,4 +1,7 @@
-export function buildProjectAgentsTemplate(): string {
+export function buildProjectAgentsTemplate(logCommandAvailable = true): string {
+	const logging = logCommandAvailable
+		? "Use `/log` at the end of meaningful sessions to write a durable session note into `notes/session-logs/`."
+		: "Write a durable note into `notes/session-logs/` at the end of meaningful sessions.";
 	return `# Feynman Project Guide
 
 This file is read automatically at startup. It is the durable project memory for Feynman.
@@ -40,7 +43,7 @@ This file is read automatically at startup. It is the durable project memory for
 - If a result looks cleaner than expected, assume it needs another check before it goes into the final artifact.
 
 ## Session Logging
-- Use \`/log\` at the end of meaningful sessions to write a durable session note into \`notes/session-logs/\`.
+- ${logging}
 
 ## Review Readiness
 - Known reviewer concerns:
@@ -49,10 +52,13 @@ This file is read automatically at startup. It is the durable project memory for
 `;
 }
 
-export function buildSessionLogsReadme(): string {
+export function buildSessionLogsReadme(logCommandAvailable = true): string {
+	const logging = logCommandAvailable
+		? "Use `/log` to write one durable note per meaningful Feynman session."
+		: "Write one durable note per meaningful Feynman session.";
 	return `# Session Logs
 
-Use \`/log\` to write one durable note per meaningful Feynman session.
+${logging}
 
 Recommended contents:
 - what was done

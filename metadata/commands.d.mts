@@ -43,7 +43,7 @@ export type CliCommandSection = {
 	commands: CliCommand[];
 };
 
-export declare function readPromptSpecs(appRoot: string): PromptSpec[];
+export declare function readPromptSpecs(appRoot: string, directory?: "prompts" | "commands"): PromptSpec[];
 export declare const extensionCommandSpecs: ExtensionCommandSpec[];
 export declare const livePackageCommandGroups: LivePackageCommandGroup[];
 export declare const livePackageToolGroups: LivePackageToolGroup[];

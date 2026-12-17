@@ -268,7 +268,7 @@ async function scienceDatabaseSearch(params: ScienceDatabaseSearchParams): Promi
 	}
 }
 
-export function registerScienceDatabaseTools(pi: ExtensionAPI): void {
+export function registerScienceDatabaseTools(pi: Pick<ExtensionAPI, "registerTool">): void {
 	pi.registerTool({
 		name: "feynman_science_database_search",
 		label: "Science Database Search",

@@ -45,7 +45,11 @@ async function withPaperFallback<T>(
 	}
 }
 
-export function registerAlphaTools(pi: ExtensionAPI, signedIn = isLoggedIn()): void {
+type AlphaExtensionApi = Pick<ExtensionAPI, "registerTool"> & {
+	on(event: "session_shutdown", handler: () => Promise<void>): void;
+};
+
+export function registerAlphaTools(pi: AlphaExtensionApi, signedIn = isLoggedIn()): void {
 	pi.on("session_shutdown", async () => { await disconnect(); });
 	const registerAccountTool: ExtensionAPI["registerTool"] = signedIn ? (tool) => pi.registerTool(tool) : () => {};
 

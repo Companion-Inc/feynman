@@ -46,6 +46,10 @@ npm uninstall -g @advaitpaliwal/feynman
 npm install -g @companion-ai/feynman
 ```
 
+## Oh My Pi extension
+
+For OMP 19.7.1, install the Feynman research extension with `omp plugin install @companion-ai/feynman`, then restart OMP. The extension provides Feynman's research tools, the `/lit` and `/deepresearch` workflows, and a welcome card above the composer. The workflows use OMP's task agents for delegated research.
+
 ## Updating
 
 Rerun the installer you originally used to get the latest tagged release. For npm installs:

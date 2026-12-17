@@ -124,7 +124,7 @@ async function readRepoFile(params: { repo: string; repoType: RepoType; path: st
 
 const toolReply = (result: unknown) => ({ content: [{ type: "text" as const, text: formatText(result) }], details: result });
 
-export function registerHuggingFaceTools(pi: ExtensionAPI): void {
+export function registerHuggingFaceTools(pi: Pick<ExtensionAPI, "registerTool">): void {
 	const repoTypeSchema = Type.Optional(
 		Type.Union([Type.Literal("model"), Type.Literal("dataset"), Type.Literal("space")], { description: "Hub repository type. Defaults to dataset." }),
 	);
