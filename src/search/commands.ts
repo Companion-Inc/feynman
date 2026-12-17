@@ -1,4 +1,14 @@
-import { getPiWebAccessStatus, PI_WEB_SEARCH_PROVIDERS, savePiWebAccessConfig, searchProviderKeyField, type PiWebAccessConfig, type PiWebSearchProvider } from "../pi/web-access.js";
+import {
+	getCustomSearchProviderNames,
+	getPiWebAccessStatus,
+	getPiWebSearchConfigPath,
+	loadPiWebAccessConfig,
+	PI_WEB_SEARCH_PROVIDERS,
+	savePiWebAccessConfig,
+	searchProviderKeyField,
+	type PiWebAccessConfig,
+	type PiWebSearchProvider,
+} from "../pi/web-access.js";
 import { printInfo } from "../ui/terminal.js";
 
 export const searchSetUsage = (): string => `Usage: feynman search set <provider> [api-key]\nProviders: ${PI_WEB_SEARCH_PROVIDERS.join(", ")}`;
@@ -21,9 +31,11 @@ export function printSearchStatus(status = getPiWebAccessStatus()): void {
 	]) printInfo(line);
 }
 
-export function setSearchProvider(provider: string, apiKey?: string): void {
-	if (!(PI_WEB_SEARCH_PROVIDERS as readonly string[]).includes(provider)) throw new Error(searchSetUsage());
-	const keyField = searchProviderKeyField(provider as PiWebSearchProvider);
+export function setSearchProvider(provider: string, apiKey?: string, configPath = getPiWebSearchConfigPath()): void {
+	const isBuiltin = (PI_WEB_SEARCH_PROVIDERS as readonly string[]).includes(provider);
+	const isCustom = !isBuiltin && getCustomSearchProviderNames(loadPiWebAccessConfig(configPath)).includes(provider);
+	if (!isBuiltin && !isCustom) throw new Error(searchSetUsage());
+	const keyField = isBuiltin ? searchProviderKeyField(provider as PiWebSearchProvider) : undefined;
 	if (apiKey !== undefined && !keyField) throw new Error(`${provider} takes no API key. Usage: feynman search set ${provider}`);
 	const updates: Partial<Record<keyof PiWebAccessConfig, unknown>> = {
 		provider,
@@ -33,8 +45,8 @@ export function setSearchProvider(provider: string, apiKey?: string): void {
 		route: undefined,
 		...(keyField && apiKey !== undefined ? { [keyField]: apiKey } : {}),
 	};
-	savePiWebAccessConfig(updates);
-	const status = getPiWebAccessStatus();
+	savePiWebAccessConfig(updates, configPath);
+	const status = getPiWebAccessStatus(loadPiWebAccessConfig(configPath), configPath);
 	console.log(`Web search provider set to ${status.routeLabel}.\nConfig path: ${status.configPath}`);
 }
 
