@@ -210,3 +210,23 @@ test("search status names any configured provider and lists every saved key", ()
 	assert.deepEqual(status.configuredKeys, ["brave", "tavily"]);
 	assert.doesNotMatch(formatPiWebAccessDoctorLines(status).join("\n"), /try Exa, then Perplexity/);
 });
+
+test("getPiWebAccessStatus recognizes configured customSearchProviders and ignores unknown ones", () => {
+	const customStatus = getPiWebAccessStatus({
+		provider: "serper",
+		searchProvider: "serper",
+		customSearchProviders: {
+			serper: { url: "https://google.serper.dev/search", method: "POST", results: "organic", fields: { title: "title", url: "link" } },
+		},
+	}, "/tmp/w.json");
+	assert.equal(customStatus.searchProvider, "serper");
+	assert.equal(customStatus.requestProvider, "serper");
+	assert.equal(customStatus.routeLabel, "serper");
+
+	const missingCustomStatus = getPiWebAccessStatus({
+		provider: "serper",
+		searchProvider: "serper",
+	}, "/tmp/w.json");
+	assert.equal(missingCustomStatus.searchProvider, "auto");
+	assert.equal(missingCustomStatus.requestProvider, "auto");
+});

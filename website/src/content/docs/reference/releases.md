@@ -7,6 +7,12 @@ order: 4
 
 This page summarizes what changed in recent Feynman releases. GitHub releases use the same version-specific notes from the repository `RELEASES.md` file.
 
+## v0.5.86 - 2026-12-20
+
+- **pi-web-access 0.49.0.** Updates web search and page fetching to 0.49.0, fixing Gemini Web search after Google's December Gemini update, `fetch_content` answer mode (`@earendil-works/pi-ai` resolution), first-request DuckDuckGo bot blocks, DeepSeek `/login deepseek` credential reuse, session-resume web tool activation, in-memory fetched-page growth, and proxy credential exposure on curl command lines, while dropping the 5 MB demo video from the installed package. Adds local PDF reading in `fetch_content`, custom search providers (`customSearchProviders`) and custom page readers (`customFetchProviders`) in `~/.feynman/agent/web-search.json`, `web_search` `objective` ranking, `exaSearchType`, and retrieval-only mode (`PI_WEB_ACCESS_RETRIEVAL_ONLY=1`). Syncs `feynman search set`, `feynman search status`, and `feynman doctor` with the 14 removed built-in SERP reseller providers (`serper`, `serpapi`, `serply`, `searchapi`, `serpbase`, `autom`, `cloro`, `xcrawl`, `serpdive`, `search1api`, `outcrawl`, `sofya`, `specstream`, and `brightdata` SERP) while accepting and displaying any provider defined under `customSearchProviders`.
+- **pi-btw 0.11.0.** Updates `/btw` side conversations to 0.11.0, adding `Alt+h` to toggle the overlay between window height and full height in place (preserving draft text, cursor, scroll position, and slash completion), adding `PI_BTW_WIDTH_KEYS` and `PI_BTW_HEIGHT_KEYS` alongside `PI_BTW_FOCUS_KEYS` with strict shortcut validation and focus/width/height conflict precedence, and updating the footer hint line to reflect the active toggle keys.
+- **Website security update.** Updates the docs site's `vite` override to `8.4.4`, resolving critical advisory [GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7).
+
 ## v0.5.85 - 2026-12-15
 
 - **pi-btw 0.10.1.** Updates `/btw` side conversations to 0.10.1, fixing doubled backslashes in tool call argument previews and skipping redundant hidden transcript widget rebuilds on every streamed event.

@@ -4,7 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { printSearchStatus } from "../src/search/commands.js";
+import { printSearchStatus, setSearchProvider } from "../src/search/commands.js";
 import {
 	getPiWebAccessStatus,
 	getPiWebSearchConfigPath,
@@ -66,4 +66,23 @@ test("printSearchStatus omits marker and hint when web-search.json exists", () =
 		!output.some((line) => line.toLowerCase().includes("feynman search set")),
 		"did not expect a setup hint when config exists",
 	);
+});
+
+test("setSearchProvider rejects removed built-ins unless defined under customSearchProviders", () => {
+	const root = mkdtempSync(join(tmpdir(), "feynman-search-custom-"));
+	const configPath = getPiWebSearchConfigPath(root);
+
+	assert.throws(() => setSearchProvider("serper", undefined, configPath), /Usage: feynman search set/);
+
+	savePiWebAccessConfig({
+		customSearchProviders: {
+			serper: { url: "https://google.serper.dev/search", method: "POST", results: "organic", fields: { title: "title", url: "link" } },
+		},
+	}, configPath);
+
+	assert.throws(() => setSearchProvider("serper", "secret-key", configPath), /takes no API key/);
+
+	const output = captureConsoleLog(() => setSearchProvider("serper", undefined, configPath));
+	assert.ok(output.some((line) => line.includes("Web search provider set to serper.")));
+	assert.equal(loadPiWebAccessConfig(configPath).searchProvider, "serper");
 });
