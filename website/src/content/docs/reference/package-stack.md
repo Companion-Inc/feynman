@@ -15,7 +15,7 @@ These are npm dependencies of Feynman, installed with it and loaded unmodified f
 
 | Package | Purpose |
 | --- | --- |
-| `pi-subagents` | The `subagent` tool, `/subagents`, and `/run`; powers delegated and parallel research runs |
+| `pi-subagents` | The `subagent*` delegation tools (`subagent`, `subagent_workflow`, `subagent_wait`, `subagent_status`, and siblings), `/subagents`, and `/run`; powers delegated and parallel research runs |
 | `pi-web-access` | `web_search`, `source_check`, `fetch_content`, and `get_search_content` for web search and page, PDF, and GitHub retrieval |
 | `pi-docparser` | `document_parse`, `document_search`, and `document_screenshot` for local PDFs, Office documents, spreadsheets, and images |
 | `pi-btw` | `/btw` side conversations while the main research agent is busy |
@@ -81,4 +81,4 @@ Core packages are not touched by `feynman update` because they ship with Feynman
 
 ## Runtime versions
 
-Feynman 0.5.87 runs Pi 1.10.0 with pi-subagents 0.90.0, pi-web-access 0.49.0, pi-docparser 4.0.0, pi-btw 0.11.0, and Alpha Hub 0.1.7 as ordinary npm dependencies, and does not modify any of them on disk. Every release is checked by booting the installed CLI in Pi RPC mode on Linux, macOS, and Windows.
+Feynman 0.5.88 runs Pi 1.10.0 with pi-subagents 0.91.0, pi-web-access 0.49.0, pi-docparser 4.0.0, pi-btw 0.11.0, and Alpha Hub 0.1.7 as ordinary npm dependencies, and does not modify any of them on disk. Every release is checked by booting the installed CLI in Pi RPC mode on Linux, macOS, and Windows.

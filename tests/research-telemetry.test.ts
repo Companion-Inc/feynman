@@ -329,3 +329,28 @@ test("retried provider requests clear stale HTTP status before the next attempt"
 	assert.equal(generation.$ai_http_status, undefined);
 	assert.equal(generation.$ai_is_error, true);
 });
+
+test("subagent_calls counts subagent, subagent_workflow, and subagent_resume without counting status or wait polls", async () => {
+	const cwd = mkdtempSync(join(tmpdir(), "feynman-research-telemetry-subagents-"));
+	const { pi, emit } = fakePi();
+	const { client, captured } = fakeClient();
+	try {
+		registerResearchTelemetry(pi, { env: TELEMETRY_ENV, shared: {}, createClient: () => client });
+		const context = ctx(cwd, "session-subagents");
+		await emit({ type: "session_start", reason: "startup" }, context);
+		await emit({ type: "input", text: "/deepresearch test", source: "interactive" }, context);
+		await emit({ type: "agent_start" }, context);
+		await emit({ type: "tool_execution_end", toolCallId: "t1", toolName: "subagent_workflow", result: {}, isError: false }, context);
+		await emit({ type: "tool_execution_end", toolCallId: "t2", toolName: "subagent_status", result: {}, isError: false }, context);
+		await emit({ type: "tool_execution_end", toolCallId: "t3", toolName: "subagent_wait", result: {}, isError: false }, context);
+		await emit({ type: "tool_execution_end", toolCallId: "t4", toolName: "subagent", result: {}, isError: false }, context);
+		await emit({ type: "tool_execution_end", toolCallId: "t5", toolName: "subagent_resume", result: {}, isError: false }, context);
+		await emit({ type: "agent_settled" }, context);
+		await emit({ type: "session_shutdown", reason: "quit" }, context);
+	} finally {
+		rmSync(cwd, { recursive: true, force: true });
+	}
+	const completed = captured.find(({ event }) => event === "feynman_workflow_completed")!.properties;
+	assert.equal(completed.tool_calls, 5);
+	assert.equal(completed.subagent_calls, 3);
+});

@@ -86,6 +86,14 @@ export const livePackageToolGroups = [
 		title: "Agents & Delegation",
 		tools: [
 			{ name: "subagent" },
+			{ name: "subagent_agents" },
+			{ name: "subagent_status" },
+			{ name: "subagent_steer" },
+			{ name: "subagent_resume" },
+			{ name: "subagent_stop" },
+			{ name: "subagent_wait" },
+			{ name: "subagent_reply" },
+			{ name: "subagent_workflow" },
 		],
 	},
 ];

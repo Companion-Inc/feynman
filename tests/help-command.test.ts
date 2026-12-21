@@ -109,6 +109,24 @@ test("Feynman tool browser omits generic scheduler and process package tools", a
 				sourceInfo: packageSourceInfo("npm:pi-subagents"),
 			},
 			{
+				name: "subagent_workflow",
+				description: "run a workflow script",
+				parameters: { properties: { file: {}, async: {}, options: {} } },
+				sourceInfo: packageSourceInfo("npm:pi-subagents"),
+			},
+			{
+				name: "subagent_wait",
+				description: "wait for background subagents",
+				parameters: { properties: { id: {}, all: {} } },
+				sourceInfo: packageSourceInfo("npm:pi-subagents"),
+			},
+			{
+				name: "subagent_schedule",
+				description: "schedule subagent runs",
+				parameters: { properties: {} },
+				sourceInfo: packageSourceInfo("npm:pi-subagents"),
+			},
+			{
 				name: "schedule_prompt",
 				description: "schedule a prompt",
 				parameters: { properties: { prompt: {} } },
@@ -146,6 +164,9 @@ test("Feynman tool browser omits generic scheduler and process package tools", a
 	assert.ok(toolItems.some((item) => item.startsWith("web_search ")));
 	assert.ok(toolItems.some((item) => item.startsWith("document_parse ")));
 	assert.ok(toolItems.some((item) => item.startsWith("subagent ")));
+	assert.ok(toolItems.some((item) => item.startsWith("subagent_workflow ")));
+	assert.ok(toolItems.some((item) => item.startsWith("subagent_wait ")));
+	assert.equal(toolItems.some((item) => item.startsWith("subagent_schedule ")), false);
 	assert.equal(toolItems.some((item) => item.startsWith("schedule_prompt ")), false);
 	assert.equal(toolItems.some((item) => item.startsWith("process_list ")), false);
 });

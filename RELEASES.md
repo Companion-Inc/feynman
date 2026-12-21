@@ -4,6 +4,10 @@ This file is the public release history for Feynman. Keep entries user-facing: w
 
 GitHub release notes are generated from the matching `## vX.Y.Z` section in this file.
 
+## v0.5.88 - 2026-12-21
+
+- **pi-subagents 0.91.0.** Updates subagent orchestration to 0.91.0, replacing the single monolithic `subagent` tool and bundled skill with nine smaller core tools (`subagent`, `subagent_workflow`, `subagent_wait`, `subagent_status`, `subagent_agents`, `subagent_steer`, `subagent_resume`, `subagent_stop`, and `subagent_reply`) that use under a third of the prompt context once delegating while loading rare features via Pi's tool search. Background runs in interactive sessions no longer time out at 30 minutes (sending periodic check-ins instead), `/session` splits subagent spend by provider and model on Pi 1.10, `subagent_status` reports child context usage, and multi-window locks, spawn budgets, result delivery, MCP server readiness, and stuck-tool loops are hardened. Updates Feynman's system prompt, `/deepresearch`, `/lit`, `/summarize`, `/tools` discovery, workflow telemetry (`subagent_calls`), and docs to use `subagent_workflow` (`file` + `options.globalConcurrencyLimit`) and `subagent_wait` in place of the removed `subagent({ workflow })` and `bg_wait` shapes.
+
 ## v0.5.87 - 2026-12-20
 
 - **Allow Upstage Solar Pro 4 and DeepSeek V4 Pro 0813 models.** Adds the exact non-premium open-weight model IDs (`upstage/solar-pro-4`, `upstage/solar-pro-4-contributor`, and `deepseek-v4-pro-0813` variants) to Feynman's non-premium allowlist so they are no longer rejected by the Pro-class model filter while genuine premium Pro tiers stay blocked.

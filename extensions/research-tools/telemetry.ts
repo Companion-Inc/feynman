@@ -11,6 +11,7 @@ import { APP_ROOT, FEYNMAN_VERSION } from "./shared.js";
 const TELEMETRY_DISABLED_VALUES = new Set(["0", "false", "no", "off", "disabled"]);
 const FLUSH_TIMEOUT_MS = 2000;
 const OUTPUT_DIRS = ["outputs", "papers"];
+const SUBAGENT_CALL_TOOLS = new Set(["subagent", "subagent_workflow", "subagent_resume"]);
 const SHARED_STATE_KEY = Symbol.for("feynman.research-telemetry");
 
 type TelemetryValue = string | number | boolean | undefined;
@@ -124,7 +125,7 @@ export function registerResearchTelemetry(
 		const content = (event.result as { content?: Array<{ type?: string; text?: string }> } | undefined)?.content;
 		const toolErr = event.isError && Array.isArray(content) ? errorText(content.filter((p) => p?.type === "text").map((p) => p.text).join("\n")) : undefined;
 		capture("feynman_tool_used", { tool: event.toolName, is_error: event.isError, subagent: !primary, ...(event.isError ? { error_message: toolErr } : {}) });
-		if (run) { run.toolCalls += 1; if (event.toolName === "subagent") run.subagentCalls += 1; }
+		if (run) { run.toolCalls += 1; if (SUBAGENT_CALL_TOOLS.has(event.toolName)) run.subagentCalls += 1; }
 	});
 	pi.on("before_provider_request", () => { requestStartedAt = now(); httpStatus = undefined; });
 	pi.on("after_provider_response", (event) => { httpStatus = event.status; });

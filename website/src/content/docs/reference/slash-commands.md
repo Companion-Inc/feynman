@@ -49,7 +49,7 @@ Workflow prompts can call the bundled agents (researcher, reviewer, writer, veri
 
 ## Research delegation
 
-The current runtime does not provide `/chain` or `/parallel` commands. Research workflows call `subagent` directly for one child, or write a workflow script for parallel or sequential work to `outputs/.plans/<slug>-workflow.js` and run it by calling `subagent` with that path. A file works with every model; an inline ```` ```js workflow ```` block with `workflow: true` fails when a model puts the block in its hidden reasoning instead of the reply.
+The current runtime does not provide `/chain` or `/parallel` commands. Research workflows call `subagent` directly for one child (or parallel `tasks`), or write a workflow script for parallel or sequential work to `outputs/.plans/<slug>-workflow.js` and run it by calling `subagent_workflow` with `file` set to that path. A file works with every model; omitting `file`, `script`, and `name` to rely on an inline ```` ```js workflow ```` block fails when a model puts the block in its hidden reasoning instead of the reply.
 
 ```js
 return await runs.all([
@@ -59,12 +59,12 @@ return await runs.all([
 ```
 
 ```json
-{ "workflow": "./outputs/.plans/<slug>-workflow.js", "async": true, "globalConcurrencyLimit": 4 }
+{ "file": "./outputs/.plans/<slug>-workflow.js", "async": true, "options": { "globalConcurrencyLimit": 4 } }
 ```
 
-For sequential work, await `runs.run(key, {agent, task})` before starting the next step. Legacy top-level `tasks`, `chain`, and `parallel` inputs are rejected. `runs.all` returns an ordered array, including ordinary child failures; inspect each result's `ok` and returned output references.
+For sequential work, await `runs.run(key, {agent, task})` before starting the next step. `runs.all` returns an ordered array, including ordinary child failures; inspect each result's `ok` and returned output references.
 
-An async launch receipt is not completion: consume the result and verify child output paths before synthesis or dependent review. Ordinary background subagents notify their parent; `bg_wait` is for background work without a native completion notification.
+An async launch receipt is not completion: consume the result and verify child output paths before synthesis or dependent review. Ordinary background subagents notify their parent; `subagent_wait` blocks until runs finish when the current turn needs the result.
 
 ## Running workflows from the CLI
 
