@@ -8,7 +8,20 @@ export type ProviderStatus = { id: string; label: string; supportedModels: numbe
 export type ModelStatusSnapshot = { current?: string; currentValid: boolean; recommended?: string; recommendationReason?: string; availableModels: string[]; providers: ProviderStatus[]; guidance: string[] };
 
 const PRO_CLASS_MODEL_PATTERN = /(?:^|[-_.:/])pro(?:$|[-_.:/])/i;
-const NON_PREMIUM_PRO_MODEL_IDS = new Set(["accounts/fireworks/models/deepseek-v4-pro", "deepseek-ai/deepseek-v4-pro", "deepseek/deepseek-v4-pro", "deepseek-v4-pro"]);
+const NON_PREMIUM_PRO_MODEL_IDS = new Set([
+	"accounts/fireworks/models/deepseek-v4-pro",
+	"accounts/fireworks/models/deepseek-v4-pro-0813",
+	"deepseek-ai/deepseek-v4-pro",
+	"deepseek-ai/deepseek-v4-pro-0813",
+	"deepseek/deepseek-v4-pro",
+	"deepseek/deepseek-v4-pro-0813",
+	"deepseek-v4-pro",
+	"deepseek-v4-pro-0813",
+	"solar-pro-4",
+	"solar-pro-4-contributor",
+	"upstage/solar-pro-4",
+	"upstage/solar-pro-4-contributor",
+]);
 const PROVIDER_LABELS: Record<string, string> = {
 	anthropic: "Anthropic", openai: "OpenAI", "openai-codex": "OpenAI Codex", openrouter: "OpenRouter", google: "Google",
 	"google-ai-ultra": "Google AI Ultra", "google-gemini-cli": "Google Gemini CLI", zai: "Z.AI / GLM", minimax: "MiniMax", "minimax-cn": "MiniMax (China)",

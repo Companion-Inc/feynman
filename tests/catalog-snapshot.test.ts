@@ -84,12 +84,21 @@ test("DeepSeek V4 Pro IDs remain available while genuine premium Pro models stay
 		"baseten/deepseek-ai/DeepSeek-V4-Pro",
 		"fireworks/accounts/fireworks/models/deepseek-v4-pro",
 		"openrouter/deepseek/deepseek-v4-pro",
+		"deepseek/deepseek-v4-pro-0813",
+		"baseten/deepseek-ai/DeepSeek-V4-Pro-0813",
+		"huggingface/deepseek-ai/DeepSeek-V4-Pro-0813",
+		"openrouter/deepseek/deepseek-v4-pro-0813",
+		"qwen-token-plan/deepseek-v4-pro-0813",
+		"upstage/solar-pro-4",
+		"openrouter/upstage/solar-pro-4",
+		"openrouter/upstage/solar-pro-4-contributor",
 	]) {
 		assert.equal(isProClassModelSpec(spec), false, spec);
 	}
 	assert.equal(isProClassModelSpec("google/gemini-3.1-pro"), true);
 	assert.equal(isProClassModelSpec("openai/o1-pro"), true);
 	assert.equal(isProClassModelSpec("vendor/not-deepseek-v4-pro"), true);
+	assert.equal(isProClassModelSpec("vendor/not-solar-pro-4"), true);
 	const previousBypass = process.env.FEYNMAN_ALLOW_PRO_MODELS;
 	try {
 		process.env.FEYNMAN_ALLOW_PRO_MODELS = "google/gemini-3.1-pro";

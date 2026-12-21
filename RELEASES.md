@@ -4,6 +4,10 @@ This file is the public release history for Feynman. Keep entries user-facing: w
 
 GitHub release notes are generated from the matching `## vX.Y.Z` section in this file.
 
+## v0.5.87 - 2026-12-20
+
+- **Allow Upstage Solar Pro 4 and DeepSeek V4 Pro 0813 models.** Adds the exact non-premium open-weight model IDs (`upstage/solar-pro-4`, `upstage/solar-pro-4-contributor`, and `deepseek-v4-pro-0813` variants) to Feynman's non-premium allowlist so they are no longer rejected by the Pro-class model filter while genuine premium Pro tiers stay blocked.
+
 ## v0.5.86 - 2026-12-20
 
 - **pi-web-access 0.49.0.** Updates web search and page fetching to 0.49.0, fixing Gemini Web search after Google's December Gemini update, `fetch_content` answer mode (`@earendil-works/pi-ai` resolution), first-request DuckDuckGo bot blocks, DeepSeek `/login deepseek` credential reuse, session-resume web tool activation, in-memory fetched-page growth, and proxy credential exposure on curl command lines, while dropping the 5 MB demo video from the installed package. Adds local PDF reading in `fetch_content`, custom search providers (`customSearchProviders`) and custom page readers (`customFetchProviders`) in `~/.feynman/agent/web-search.json`, `web_search` `objective` ranking, `exaSearchType`, and retrieval-only mode (`PI_WEB_ACCESS_RETRIEVAL_ONLY=1`). Syncs `feynman search set`, `feynman search status`, and `feynman doctor` with the 14 removed built-in SERP reseller providers (`serper`, `serpapi`, `serply`, `searchapi`, `serpbase`, `autom`, `cloro`, `xcrawl`, `serpdive`, `search1api`, `outcrawl`, `sofya`, `specstream`, and `brightdata` SERP) while accepting and displaying any provider defined under `customSearchProviders`.
