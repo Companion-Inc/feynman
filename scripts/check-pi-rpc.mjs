@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 
 const feynmanBin = resolve(process.argv[2] ?? join(import.meta.dirname, "..", "bin", "feynman.js"));
-const appRoot = realpathSync(resolve(feynmanBin, "..", ".."));
+const appRoot = resolve(realpathSync(feynmanBin), "..", "..");
 const home = mkdtempSync(join(tmpdir(), "feynman-rpc-"));
 // A placeholder key gives Pi a model, so stderr holds only real load problems
 // instead of Pi's "No models available" warning (printed in RPC mode since Pi 1.6.0).

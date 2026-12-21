@@ -61,10 +61,10 @@ If direct search was chosen:
 
 If subagents were chosen:
 - Write a per-researcher brief first, such as `outputs/.plans/<slug>-T1.md`.
-- Keep `subagent` tool-call JSON small and valid.
-- Do not place multi-paragraph instructions inside the `subagent` JSON.
-- Use only supported `subagent` keys. Do not add extra keys such as `artifacts` unless the tool schema explicitly exposes them.
-- For parallel evidence gathering, write a workflow script that returns `await runs.all(...)` to `outputs/.plans/<slug>-workflow.js` with the write tool. After the write succeeds, in a later tool call (not in parallel with the write), call `subagent` with `workflow: "./outputs/.plans/<slug>-workflow.js"`, `async: true`, and `globalConcurrencyLimit: 4`. Each item needs a unique stable `key`, plus its `agent` and a short `task` that names the output path; items take no `output` field. Do not pass the script text inside the tool call.
+- Keep `subagent` and `subagent_workflow` tool-call JSON small and valid.
+- Do not place multi-paragraph instructions inside `subagent` or `subagent_workflow` JSON.
+- Use only supported `subagent` / `subagent_workflow` keys. Do not add extra top-level keys such as `artifacts`; rare launch options belong inside `options`.
+- For parallel evidence gathering, write a workflow script that returns `await runs.all(...)` to `outputs/.plans/<slug>-workflow.js` with the write tool. After the write succeeds, in a later tool call (not in parallel with the write), call `subagent_workflow` with `file: "./outputs/.plans/<slug>-workflow.js"`, `async: true`, and `options: { globalConcurrencyLimit: 4 }`. Each item needs a unique stable `key`, plus its `agent` and a short `task` that names the output path; items take no `output` field. Do not pass the script text inside the tool call.
 - Read the ordered result array and record each child's `ok`, error, and returned output/artifact paths. Ordinary child failures are collected by `runs.all`; validation or infrastructure failure can still fail the workflow. Do not assume every output exists.
 - Prefer broad guidance such as "use paper search and web search"; if a PDF parser or paper fetch fails, the researcher must continue from metadata, abstracts, and web sources and mark PDF parsing as blocked.
 
@@ -77,10 +77,10 @@ return await runs.all([
 ]);
 ```
 
-and the `subagent` call is:
+and the `subagent_workflow` call is:
 
 ```json
-{ "workflow": "./outputs/.plans/<slug>-workflow.js", "async": true, "globalConcurrencyLimit": 4 }
+{ "file": "./outputs/.plans/<slug>-workflow.js", "async": true, "options": { "globalConcurrencyLimit": 4 } }
 ```
 
 Continue independent work after launch, then consume completion results before synthesis. Relative output paths resolve against the workspace, so each child writes the path named in its task; verify each file on disk, and use the returned output reference for any that is missing. After evidence gathering, update the plan ledger and verification log. If research failed, record exactly what failed and proceed with a blocked or partial draft.
