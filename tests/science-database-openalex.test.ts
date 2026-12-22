@@ -127,7 +127,7 @@ test("science database tool exposes OpenAlex works, graph, authors, sources, and
 				meta: { count: 2 },
 				results: [
 					work({ cited_by_count: 1200 }),
-					work({ id: "https://openalex.org/WLOW", title: "Duplicate DOI claimant", cited_by_count: 2 }),
+					work({ id: "https://openalex.org/WLOW", title: "Duplicate DOI claimant", cited_by_count: 2, is_retracted: true }),
 				],
 			});
 		}
@@ -172,7 +172,7 @@ test("science database tool exposes OpenAlex works, graph, authors, sources, and
 	const rateLimit = await tool?.execute("call-openalex-rate-limit", { source: "openalex", query: "rate-limit", limit: 1 });
 
 	const searchDetails = search?.details as { anonymousBudgetWarning?: string; credentialStatus: string; results: Array<{ openalexId: string; source: { sourceId: string }; authors: Array<{ authorId: string; orcid: string }> }> };
-	const detailDetails = detail?.details as { doiClaimants: Array<{ openalexId: string; citedByCount: number }>; doiResolutionNote: string; results: Array<{ abstract: string; referencedWorks: string[] }> };
+	const detailDetails = detail?.details as { doiClaimants: Array<{ openalexId: string; citedByCount: number; isRetracted: boolean }>; doiResolutionNote: string; results: Array<{ abstract: string; referencedWorks: string[] }> };
 	const citationDetails = citations?.details as { mode: string; results: Array<{ openalexId: string; title: string }> };
 	const referenceDetails = references?.details as { mode: string; referenceIds: string[]; results: Array<{ openalexId: string; title: string }> };
 	const authorSearchDetails = authorSearch?.details as { mode: string; results: Array<{ authorId: string; name: string }> };
@@ -189,6 +189,7 @@ test("science database tool exposes OpenAlex works, graph, authors, sources, and
 	assert.equal(searchDetails.results[0]?.authors[0]?.orcid, "https://orcid.org/0000-0001-0000-0000");
 	assert.equal(detailDetails.doiClaimants.length, 2);
 	assert.equal(detailDetails.doiClaimants[0]?.openalexId, "W2064815984");
+	assert.deepEqual(detailDetails.doiClaimants.map((claimant) => claimant.isRetracted), [false, true]);
 	assert.match(detailDetails.doiResolutionNote, /selected the most-cited claimant W2064815984/);
 	assert.equal(detailDetails.results[0]?.abstract, "CRISPR edits cells");
 	assert.deepEqual(detailDetails.results[0]?.referencedWorks, ["WREF1"]);

@@ -248,7 +248,7 @@ async function resolveDoiWork(doiWorkId: string): Promise<ResolvedWork> {
 	const result = await fetchJson(endpointPath("/works", { filter: `doi:${doi}`, sort: "cited_by_count:desc", "per-page": "20" }));
 	const rows = arrayValue(recordValue(result.payload).results).map(recordValue).sort((a, b) => (numberValue(b.cited_by_count) ?? 0) - (numberValue(a.cited_by_count) ?? 0));
 	if (!rows.length) throw new Error(`OpenAlex has no work for doi:${doi}`);
-	const claimants = rows.map((w) => ({ openalexId: shortOpenAlexId(w.id), title: stringValue(w.title) ?? stringValue(w.display_name), publicationYear: numberValue(w.publication_year), citedByCount: numberValue(w.cited_by_count) }));
+	const claimants = rows.map((w) => ({ openalexId: shortOpenAlexId(w.id), title: stringValue(w.title) ?? stringValue(w.display_name), publicationYear: numberValue(w.publication_year), citedByCount: numberValue(w.cited_by_count), isRetracted: w.is_retracted === true }));
 	const workId = shortOpenAlexId(rows[0]?.id) ?? doiWorkId;
 	return {
 		claimants,
