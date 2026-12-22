@@ -40,6 +40,13 @@ test("a Crossref DOI query in any form fetches that record", async () => {
 	}
 });
 
+test("a DOI copied from a link or a sentence is looked up as the same record", async () => {
+	for (const query of ["https://doi.org/10.1016%2FS0140-6736%2897%2911096-0", "10.1016/S0140-6736(97)11096-0.", "doi:10.1016/S0140-6736(97)11096-0;"]) {
+		const { requests } = await crossref(query, record({}));
+		assert.equal(requests[0]!.pathname, `/works/${encodeURIComponent("10.1016/S0140-6736(97)11096-0")}`, query);
+	}
+});
+
 test("a Crossref text query still searches and asks for notices", async () => {
 	const { requests } = await crossref("deep learning 10.1038 review", record({ items: [] }));
 	assert.equal(requests[0]!.pathname, "/works");
