@@ -7,20 +7,11 @@ import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 
 // Advisories that cannot be fixed here, with why and what removes each.
-// Pi 1.10.0 pins minimatch 11.0.9 exactly. `dependents` keeps this copy allowed
-// only while Pi's pin is why it is installed. Remove once Pi releases with
-// minimatch >= 11.0.10.
-const PINNED_MINIMATCH = {
-	reason: "minimatch 11.0.9 pinned by Pi 1.10.0",
-	nodes: /(^|\/)node_modules\/(@earendil-works\/pi-coding-agent\/node_modules\/)?minimatch$/,
-	dependents: /(^|\/)node_modules\/@earendil-works\/pi-coding-agent$/,
-	requires: /(^|\/)node_modules\/@earendil-works\/pi-coding-agent$/,
-};
-// Pi 1.10.0 pins semver 7.8.5 exactly. `dependents` keeps this copy allowed
+// Pi 1.11.0 pins semver 7.8.5 exactly. `dependents` keeps this copy allowed
 // only while Pi's pin is why it is installed. Remove once Pi releases with
 // semver >= 7.8.6.
 const PINNED_SEMVER = {
-	reason: "semver 7.8.5 pinned by Pi 1.10.0",
+	reason: "semver 7.8.5 pinned by Pi 1.11.0",
 	nodes: /(^|\/)node_modules\/(@earendil-works\/pi-coding-agent\/node_modules\/)?semver$/,
 	dependents: /(^|\/)node_modules\/@earendil-works\/pi-coding-agent$/,
 	requires: /(^|\/)node_modules\/@earendil-works\/pi-coding-agent$/,
@@ -36,7 +27,6 @@ const PINNED_CSS_WHAT = {
 	requires: /(^|\/)node_modules\/(pi-web-access\/node_modules\/)?(linkedom\/node_modules\/)?css-select$/,
 };
 const ALLOWED_ADVISORIES = {
-	"GHSA-3924-r96c-gp9w": PINNED_MINIMATCH,
 	"GHSA-rfgr-cjwv-66j6": PINNED_SEMVER,
 	"GHSA-4x64-245j-54h4": PINNED_CSS_WHAT,
 	"GHSA-2xp8-p559-r942": PINNED_CSS_WHAT,
