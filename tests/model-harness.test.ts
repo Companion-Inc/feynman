@@ -98,7 +98,7 @@ test("chooseRecommendedModel prefers the strongest authenticated research model"
 
 	const recommendation = await chooseRecommendedModel(authPath);
 
-	assert.equal(recommendation?.spec, "anthropic/claude-opus-5-5");
+	assert.equal(recommendation?.spec, "anthropic/claude-opus-5-6");
 });
 
 test("chooseRecommendedModel prefers the newest OpenAI GPT exposed by Pi", async () => {
@@ -321,7 +321,7 @@ test("chooseRecommendedModel prefers OpenCode Zen Claude when OpenCode is the au
 
 		const recommendation = await chooseRecommendedModel(authPath);
 
-		assert.equal(recommendation?.spec, "opencode/claude-opus-5-5");
+		assert.equal(recommendation?.spec, "opencode/claude-opus-5-6");
 	});
 });
 
@@ -598,7 +598,7 @@ test("buildModelStatusSnapshotFromRecords flags an invalid current model and sug
 for (const [provider, cred, expected] of [
 	["minimax", { type: "api_key", key: "minimax-test-key" }, /^minimax\/MiniMax-M4$/],
 	["minimax-cn", { type: "api_key", key: "minimax-test-key" }, /^minimax-cn\/MiniMax-M4$/],
-	["google-ai-ultra", { type: "oauth", access: "test-access", refresh: "test-refresh", expires: Date.now() + 3_600_000 }, /^google-ai-ultra\/gemini-4-/],
+	["google-ai-ultra", { type: "oauth", access: "test-access", refresh: "test-refresh", expires: Date.now() + 3_600_000 }, /^google-ai-ultra\/gemini-helium$/],
 	["radius", { type: "api_key", key: "radius-test-key" }, /^radius\/claude-opus-5-5$/],
 ] as const) {
 	test(`chooseRecommendedModel selects flagship model when authenticated with ${provider}`, async () => {

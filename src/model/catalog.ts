@@ -104,8 +104,17 @@ function currentFamilyPreference(model: ModelRecord): CurrentFamilyPreference | 
 			reason: model.provider === "openrouter" ? "newest OpenRouter OpenAI GPT fallback when direct OpenAI access is unavailable" : model.provider === "openai" ? "newest authenticated OpenAI GPT model for research synthesis" : "newest authenticated GPT model exposed through this provider",
 		};
 	}
+	const isGeminiProvider = model.provider === "google" || model.provider === "google-ai-ultra" || model.provider === "opencode" || model.provider === "radius";
+	if (isGeminiProvider && /^gemini-helium$/i.test(model.id)) {
+		return {
+			family: `${model.provider}/gemini`,
+			version: [4, 1],
+			qualityRank: 4,
+			reason: "newest authenticated non-Pro Gemini model for broad research work",
+		};
+	}
 	const gemini = /^gemini-(\d+(?:\.\d+)*)(?:-(.+))?$/i.exec(model.id);
-	if (gemini && (model.provider === "google" || model.provider === "google-ai-ultra" || model.provider === "opencode" || model.provider === "radius")) {
+	if (gemini && isGeminiProvider) {
 		const s = gemini[2]?.toLowerCase();
 		return {
 			family: `${model.provider}/gemini`,
