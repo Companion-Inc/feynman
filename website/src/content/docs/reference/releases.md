@@ -7,6 +7,11 @@ order: 4
 
 This page summarizes what changed in recent Feynman releases. GitHub releases use the same version-specific notes from the repository `RELEASES.md` file.
 
+## Unreleased
+
+- **Retraction and correction notices.** Crossref results from the science database search now include `updatedBy`, `updateTo`, and `isRetracted`, and the verifier checks each cited DOI for retractions and corrections.
+- **Crossref DOI lookups return the requested paper.** A DOI query previously ran as a text search and could return unrelated records.
+
 ## v0.5.89 - 2026-12-22
 
 - **Pi 1.11.0 and Gemini Helium ranking.** Updates Pi and its sibling packages to 1.11.0, adding Claude Opus 5.6 (`claude-opus-5-6`) and Claude Sonnet 5.6 (`claude-sonnet-5-6`) on Anthropic, Gemini Helium (`gemini-helium`) as the Google AI Ultra plan default, decision and image model declarations in `models.json`, Radius default model selection and `(sub)` / `(payg)` footer billing status, clickable `file://` Markdown links (`markdown.showLinkUrls`), plain-path `@` file completion that preserves leading `@` and Unicode spaces in file tools, and significantly faster long-transcript streaming and long-prompt editing. Updates Feynman's Gemini model ranking so `gemini-helium` is recommended ahead of `gemini-4-*` and `gemini-3.5-flash-lite` on Google AI Ultra and Google instead of falling back alphabetically behind `gemini-3.5-flash-lite`.

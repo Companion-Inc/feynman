@@ -51,15 +51,58 @@ const dateParts = (value: unknown) => {
 const crossrefPacer = createRequestPacer();
 export const withCrossrefPacing = <T>(polite: boolean, run: () => Promise<T>): Promise<T> => crossrefPacer(polite ? 400 : 1200, run);
 
+const CROSSREF_DOI_QUERY = /^(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)?(10\.\d{4,9}\/\S+)$/i;
+
+type CrossrefNotice = { type: string; doi?: string; date?: string; sources: string[] };
+
+// Crossref lists one notice once per reporting source (publisher, Retraction Watch).
+function crossrefNotices(value: unknown): CrossrefNotice[] {
+	const notices = new Map<string, CrossrefNotice>();
+	for (const item of arrayValue(value)) {
+		const entry = recordValue(item);
+		const type = stringValue(entry.type);
+		if (!type) continue;
+		const doi = stringValue(entry.DOI);
+		const key = `${type}|${doi?.toLowerCase() ?? ""}`;
+		const notice = notices.get(key) ?? { type, doi, sources: [] };
+		notice.date ??= dateParts(entry.updated);
+		const source = stringValue(entry.source);
+		if (source && !notice.sources.includes(source)) notice.sources.push(source);
+		notices.set(key, notice);
+	}
+	return [...notices.values()];
+}
+
+function crossrefRecord(item: unknown): Record<string, unknown> {
+	const r = recordValue(item);
+	const doi = stringValue(r.DOI);
+	const updatedBy = crossrefNotices(r["updated-by"]);
+	const updateTo = crossrefNotices(r["update-to"]);
+	return {
+		doi, title: firstString(r.title), container: firstString(r["container-title"]), type: stringValue(r.type),
+		publicationDate: dateParts(r["published-print"]) ?? dateParts(r["published-online"]) ?? dateParts(r.issued),
+		authors: arrayValue(r.author).map((a) => [stringValue(recordValue(a).given), stringValue(recordValue(a).family)].filter(Boolean).join(" ") || stringValue(recordValue(a).name)).filter((n): n is string => Boolean(n)).slice(0, 8),
+		citationCount: numberValue(r["is-referenced-by-count"]), url: stringValue(r.URL) ?? doiUrl(doi), ...(doiUrl(doi) ? { doiUrl: doiUrl(doi) } : {}),
+		...(updatedBy.some((notice) => notice.type === "retraction") ? { isRetracted: true } : {}),
+		...(updatedBy.length ? { updatedBy } : {}),
+		...(updateTo.length ? { updateTo } : {}),
+	};
+}
+
 async function searchCrossref(params: ScienceDatabaseSearchParams): Promise<Record<string, unknown>> {
 	const query = cleanQuery(params.query);
 	const mailto = process.env.CROSSREF_MAILTO?.trim() || process.env.NCBI_EMAIL?.trim();
-	const url = new URL(`${CROSSREF_BASE}/works`);
+	// Crossref's text search does not match DOIs, so a DOI goes to the record route.
+	const lookupDoi = CROSSREF_DOI_QUERY.exec(query)?.[1];
+	const url = new URL(`${CROSSREF_BASE}/works${lookupDoi ? `/${encodeURIComponent(lookupDoi)}` : ""}`);
 	url.search = new URLSearchParams({
-		query, rows: String(safeLimit(params.limit)),
-		select: "DOI,title,published-print,published-online,issued,container-title,author,is-referenced-by-count,URL,type",
+		...(lookupDoi ? {} : {
+			query, rows: String(safeLimit(params.limit)),
+			select: "DOI,title,published-print,published-online,issued,container-title,author,is-referenced-by-count,URL,type,update-to,updated-by",
+		}),
 		...(mailto ? { mailto } : {}),
 	}).toString();
+	const provenance = { docs: "https://www.crossref.org/documentation/retrieve-metadata/rest-api/", endpoints: [url.toString()] };
 	const request = () => withCrossrefPacing(Boolean(mailto), () => fetchJson(url));
 	let payload: Record<string, unknown>;
 	try {
@@ -69,23 +112,20 @@ async function searchCrossref(params: ScienceDatabaseSearchParams): Promise<Reco
 			payload = recordValue(await request());
 		}
 	} catch (error) {
+		if (lookupDoi && error instanceof ScienceDatabaseRequestError && error.status === 404) {
+			return {
+				schema: SCIENCE_DB_SCHEMA, source: "crossref", query, totalCount: 0, returned: 0, results: [], provenance,
+				note: `Crossref has no record for DOI ${lookupDoi}. Some DOIs, including arXiv's, are registered elsewhere; try source arxiv or openalex.`,
+			};
+		}
 		if (!(error instanceof ScienceDatabaseRequestError) || error.status !== 429) throw error;
 		throw new Error(mailto
 			? "Crossref rate-limited this request (HTTP 429). Wait a few seconds and retry, or look the DOI up with source openalex."
 			: "Crossref's public pool rate-limited this request (HTTP 429). Set CROSSREF_MAILTO to your email for Crossref's faster polite pool, wait and retry, or look the DOI up with source openalex.");
 	}
 	const message = recordValue(payload.message);
-	const results = arrayValue(message.items).map((item) => {
-		const r = recordValue(item);
-		const doi = stringValue(r.DOI);
-		return {
-			doi, title: firstString(r.title), container: firstString(r["container-title"]), type: stringValue(r.type),
-			publicationDate: dateParts(r["published-print"]) ?? dateParts(r["published-online"]) ?? dateParts(r.issued),
-			authors: arrayValue(r.author).map((a) => [stringValue(recordValue(a).given), stringValue(recordValue(a).family)].filter(Boolean).join(" ") || stringValue(recordValue(a).name)).filter((n): n is string => Boolean(n)).slice(0, 8),
-			citationCount: numberValue(r["is-referenced-by-count"]), url: stringValue(r.URL) ?? doiUrl(doi), ...(doiUrl(doi) ? { doiUrl: doiUrl(doi) } : {}),
-		};
-	});
-	return { schema: SCIENCE_DB_SCHEMA, source: "crossref", query, totalCount: numberValue(message["total-results"]) ?? results.length, returned: results.length, results, provenance: { docs: "https://www.crossref.org/documentation/retrieve-metadata/rest-api/", endpoints: [url.toString()] } };
+	const results = (lookupDoi ? [message] : arrayValue(message.items)).map(crossrefRecord);
+	return { schema: SCIENCE_DB_SCHEMA, source: "crossref", query, totalCount: lookupDoi ? results.length : numberValue(message["total-results"]) ?? results.length, returned: results.length, results, provenance };
 }
 
 async function searchEuropePmc(params: ScienceDatabaseSearchParams): Promise<Record<string, unknown>> {
@@ -272,10 +312,10 @@ export function registerScienceDatabaseTools(pi: ExtensionAPI): void {
 	pi.registerTool({
 		name: "feynman_science_database_search",
 		label: "Science Database Search",
-		description: "Search read-only scholarly literature databases: Semantic Scholar (citation-sorted by default), OpenAlex, arXiv ID lookup, PubMed (search, metadata, ID conversion, related articles, citation matching, copyright, PMC full-text routing), Europe PMC (metadata and open-access full-text sections), bioRxiv/medRxiv preprints, and Crossref DOI metadata. Returns stable identifiers, bounded section snippets when requested, source URLs, and endpoint provenance.",
+		description: "Search read-only scholarly literature databases: Semantic Scholar (citation-sorted by default), OpenAlex, arXiv ID lookup, PubMed (search, metadata, ID conversion, related articles, citation matching, copyright, PMC full-text routing), Europe PMC (metadata and open-access full-text sections), bioRxiv/medRxiv preprints, and Crossref DOI metadata with retraction and correction notices. Returns stable identifiers, bounded section snippets when requested, source URLs, and endpoint provenance.",
 		promptSnippet: "Search Semantic Scholar, OpenAlex, PubMed, Europe PMC metadata and open-access full-text sections, bioRxiv/medRxiv, or Crossref, or look up arXiv IDs, for source-backed literature evidence.",
 		promptGuidelines: [
-			"Use feynman_science_database_search to find and pin down papers before making source-backed claims: Semantic Scholar for general discovery (prefer the default citation-count sort, which surfaces seminal work and is the least rate-limited; use sort=pub_date only when recency matters); OpenAlex for cross-discipline works (prefix the query with `semantic:` for embedding search that finds conceptual and recent matches keyword search misses), citation graphs, authors, venues, and OA status; arXiv only to look up known arXiv IDs (it has no topic search); PubMed for biomedical search, PMID metadata, PMID/PMCID/DOI conversion, related articles, citation matching, and copyright checks; Europe PMC for open-access full-text section snippets; bioRxiv/medRxiv for preprint DOI lookup, date/category windows, and published-preprint links; Crossref for DOI metadata.",
+			"Use feynman_science_database_search to find and pin down papers before making source-backed claims: Semantic Scholar for general discovery (prefer the default citation-count sort, which surfaces seminal work and is the least rate-limited; use sort=pub_date only when recency matters); OpenAlex for cross-discipline works (prefix the query with `semantic:` for embedding search that finds conceptual and recent matches keyword search misses), citation graphs, authors, venues, and OA status; arXiv only to look up known arXiv IDs (it has no topic search); PubMed for biomedical search, PMID metadata, PMID/PMCID/DOI conversion, related articles, citation matching, and copyright checks; Europe PMC for open-access full-text section snippets; bioRxiv/medRxiv for preprint DOI lookup, date/category windows, and published-preprint links; Crossref for DOI metadata and retraction or correction notices (pass the DOI alone as the query).",
 			"Exact literature modes: `openalex_search_works`, `openalex_get_work`, `openalex_citations`, `openalex_references`, `openalex_search_authors`, `openalex_get_author`, `openalex_venue_info`, and `arxiv_get_papers` (the arxiv source also accepts bare IDs such as 2309.08600). PubMed accepts `pmid:`, `convert:`, `related:`, `fulltext:`, `copyright:`, and `citation` prefixes; Europe PMC accepts `fulltext:`/`sections:` with a PMCID or PMID.",
 			"Preserve returned PMIDs, PMCIDs, DOIs, arXiv IDs, Semantic Scholar paper IDs, preprint DOIs, OpenAlex W/A/S IDs, author ORCIDs, citation/reference counts, OA status, Europe PMC full-text statuses and section inventories, source URLs, and endpoint provenance in research artifacts and answers.",
 			"Treat database summaries as retrieval evidence, then verify decisive claims against the full paper when needed.",
