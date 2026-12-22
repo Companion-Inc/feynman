@@ -341,10 +341,57 @@ test("buildModelStatusSnapshotFromRecords labels Radius and prefers Claude Opus 
 	]);
 });
 
-test("Pi 1.10.0 exposes GPT-6.3 Astra on openai and openai-codex and resolves radius OAuth login", async () => {
+test("buildModelStatusSnapshotFromRecords prefers Gemini Helium over Gemini 4 and Flash-Lite on Google AI Ultra and Google", () => {
+	const ultraModels = [
+		{ provider: "google-ai-ultra", id: "gemini-3.5-flash-lite" },
+		{ provider: "google-ai-ultra", id: "gemini-4-carbon" },
+		{ provider: "google-ai-ultra", id: "gemini-4-hydrogen" },
+		{ provider: "google-ai-ultra", id: "gemini-4-neon" },
+		{ provider: "google-ai-ultra", id: "gemini-helium" },
+	];
+	const ultraSnapshot = buildModelStatusSnapshotFromRecords(ultraModels, ultraModels, undefined);
+
+	assert.equal(ultraSnapshot.recommended, "google-ai-ultra/gemini-helium");
+	assert.equal(ultraSnapshot.availableModels[0], "google-ai-ultra/gemini-helium");
+	assert.equal(ultraSnapshot.availableModels[ultraSnapshot.availableModels.length - 1], "google-ai-ultra/gemini-3.5-flash-lite");
+
+	const googleModels = [
+		{ provider: "google", id: "gemini-3.5-flash-lite" },
+		{ provider: "google", id: "gemini-4-neon" },
+		{ provider: "google", id: "gemini-helium" },
+	];
+	const googleSnapshot = buildModelStatusSnapshotFromRecords(googleModels, googleModels, undefined);
+	assert.equal(googleSnapshot.recommended, "google/gemini-helium");
+	assert.deepEqual(googleSnapshot.availableModels, [
+		"google/gemini-helium",
+		"google/gemini-4-neon",
+		"google/gemini-3.5-flash-lite",
+	]);
+});
+
+test("buildModelStatusSnapshotFromRecords prefers Claude Opus 5.6 over Opus 5.5 and Sonnet 5.6", () => {
+	const models = [
+		{ provider: "anthropic", id: "claude-sonnet-5-6" },
+		{ provider: "anthropic", id: "claude-opus-5-5" },
+		{ provider: "anthropic", id: "claude-opus-5-6" },
+	];
+	const snapshot = buildModelStatusSnapshotFromRecords(models, models, undefined);
+	assert.equal(snapshot.recommended, "anthropic/claude-opus-5-6");
+	assert.deepEqual(snapshot.availableModels, [
+		"anthropic/claude-opus-5-6",
+		"anthropic/claude-opus-5-5",
+		"anthropic/claude-sonnet-5-6",
+	]);
+});
+
+test("Pi 1.11.0 exposes Claude 5.6, Gemini Helium, and GPT-6.3 Astra and resolves radius OAuth login", async () => {
 	const authPath = join(mkdtempSync(join(tmpdir(), "feynman-cat-auth-")), "auth.json");
 	writeFileSync(authPath, "{}\n", "utf8");
 	const supported = new Set((await getSupportedModelRecords(authPath)).map((m) => `${m.provider}/${m.id}`));
+	assert.equal(supported.has("anthropic/claude-opus-5-6"), true);
+	assert.equal(supported.has("anthropic/claude-sonnet-5-6"), true);
+	assert.equal(supported.has("google/gemini-helium"), true);
+	assert.equal(supported.has("google-ai-ultra/gemini-helium"), true);
 	assert.equal(supported.has("openai/gpt-6.3-astra"), true);
 	assert.equal(supported.has("openai-codex/gpt-6.3-astra"), true);
 	assert.deepEqual(await resolveModelProviderForCommand(authPath, "radius"), { kind: "oauth", id: "radius" });
