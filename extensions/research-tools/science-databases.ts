@@ -53,6 +53,12 @@ export const withCrossrefPacing = <T>(polite: boolean, run: () => Promise<T>): P
 
 const CROSSREF_DOI_QUERY = /^(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)?(10\.\d{4,9}\/\S+)$/i;
 
+// Accepts a DOI as it gets copied from links and prose: percent-encoded in a doi.org URL, or ending a sentence.
+function crossrefLookupDoi(query: string): string | undefined {
+	const doi = CROSSREF_DOI_QUERY.exec(/^https?:/i.test(query) ? query.replace(/%[0-9a-f]{2}/gi, (code) => String.fromCharCode(parseInt(code.slice(1), 16))) : query)?.[1];
+	return doi?.replace(/[.,;]+$/, "");
+}
+
 type CrossrefNotice = { type: string; doi?: string; date?: string; sources: string[] };
 
 // Crossref lists one notice once per reporting source (publisher, Retraction Watch).
@@ -93,7 +99,7 @@ async function searchCrossref(params: ScienceDatabaseSearchParams): Promise<Reco
 	const query = cleanQuery(params.query);
 	const mailto = process.env.CROSSREF_MAILTO?.trim() || process.env.NCBI_EMAIL?.trim();
 	// Crossref's text search does not match DOIs, so a DOI goes to the record route.
-	const lookupDoi = CROSSREF_DOI_QUERY.exec(query)?.[1];
+	const lookupDoi = crossrefLookupDoi(query);
 	const url = new URL(`${CROSSREF_BASE}/works${lookupDoi ? `/${encodeURIComponent(lookupDoi)}` : ""}`);
 	url.search = new URLSearchParams({
 		...(lookupDoi ? {} : {
