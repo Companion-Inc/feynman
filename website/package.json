@@ -18,9 +18,9 @@
   "overrides": {
     "@modelcontextprotocol/sdk": {
       "@hono/node-server": "2.1.8",
-      "hono": "4.13.18"
+      "hono": "4.13.28"
     },
-    "hono": "4.13.18",
+    "hono": "4.13.28",
     "qs": "6.16.1",
     "express-rate-limit": "8.7.0",
     "ip-address": "10.7.4",
