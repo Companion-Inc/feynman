@@ -26,11 +26,28 @@ const PINNED_CSS_WHAT = {
 	dependents: /(^|\/)node_modules\/(pi-web-access\/node_modules\/)?(linkedom\/node_modules\/)?css-select$/,
 	requires: /(^|\/)node_modules\/(pi-web-access\/node_modules\/)?(linkedom\/node_modules\/)?css-select$/,
 };
+// pi-web-access 0.49.0 pulls domutils 3.2.2 via linkedom ^0.16.0 (css-select
+// 5.2.2 + htmlparser2 9.1.0) and defuddle 0.19.3 -> linkedom 0.18.x ->
+// htmlparser2 10.1.0 (defuddle's linkedom 0.18.x -> css-select 7.0.0 resolves
+// domutils 4.1.2 and is intentionally NOT matched here). Remove once
+// pi-web-access updates linkedom/defuddle onto htmlparser2 >= 12 / domutils >= 4.1.0.
+const PINNED_DOMUTILS = {
+	reason: "domutils 3.2.2 via pi-web-access 0.49.0 -> linkedom 0.16.x / defuddle 0.19.3 -> htmlparser2 9/10 & css-select 5.2.2",
+	nodes: /(^|\/)node_modules\/(pi-web-access\/node_modules\/)?((defuddle\/node_modules\/)?(linkedom\/node_modules\/)?htmlparser2\/node_modules\/|(linkedom\/node_modules\/)?css-select\/node_modules\/)?domutils$/,
+	dependents: /(^|\/)node_modules\/(pi-web-access\/node_modules\/)?((defuddle\/node_modules\/)?(linkedom\/node_modules\/)?htmlparser2|(linkedom\/node_modules\/)?css-select)$/,
+	requires: /(^|\/)node_modules\/(pi-web-access\/node_modules\/)?((defuddle\/node_modules\/)?(linkedom\/node_modules\/)?htmlparser2|(linkedom\/node_modules\/)?css-select)$/,
+};
 const ALLOWED_ADVISORIES = {
 	"GHSA-rfgr-cjwv-66j6": PINNED_SEMVER,
 	"GHSA-4x64-245j-54h4": PINNED_CSS_WHAT,
 	"GHSA-2xp8-p559-r942": PINNED_CSS_WHAT,
 	"GHSA-9j36-46c5-8qff": PINNED_CSS_WHAT,
+	"GHSA-42h4-gpjh-8xhf": PINNED_DOMUTILS,
+	"GHSA-qx47-vpjg-465w": PINNED_DOMUTILS,
+	"GHSA-f3vc-4w2g-4762": PINNED_DOMUTILS,
+	"GHSA-5pwf-qwq7-cwxj": PINNED_DOMUTILS,
+	"GHSA-pvqx-4ghw-x6gp": PINNED_DOMUTILS,
+	"GHSA-67qx-9g9r-35qr": PINNED_DOMUTILS,
 };
 
 // Run npm inside the target prefix directory so `npm audit` and `npm query`
