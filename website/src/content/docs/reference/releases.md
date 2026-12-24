@@ -7,6 +7,12 @@ order: 4
 
 This page summarizes what changed in recent Feynman releases. GitHub releases use the same version-specific notes from the repository `RELEASES.md` file.
 
+## v0.5.90 - 2026-12-24
+
+- **Retraction and correction notices.** Crossref results from `feynman_science_database_search` now include `updatedBy`, `updateTo`, and `isRetracted`, OpenAlex duplicate-DOI claimants expose `isRetracted`, and the `verifier` agent checks each cited DOI in Crossref and OpenAlex for retractions, withdrawals, removals, and corrections. Thanks to @theopsall (#410).
+- **Consistent DOI lookups across Crossref, OpenAlex, and preprints.** Crossref DOI queries now fetch `/works/{doi}` directly instead of running a text search that could return unrelated records, and copied DOI forms (percent-encoded `doi.org` links and trailing sentence punctuation) are handled consistently across Crossref, OpenAlex (without falling back to Semantic Scholar text search on lookup errors), and bioRxiv/medRxiv.
+- **Security and audit cleanup.** Updates `hono`, `postcss-selector-parser`, and `defuddle`'s transitive `domutils` in the lockfiles, and scopes the remaining `domutils` advisories strictly to `pi-web-access` 0.49.0's `linkedom`/`defuddle` paths (#412).
+
 ## v0.5.89 - 2026-12-22
 
 - **Pi 1.11.0 and Gemini Helium ranking.** Updates Pi and its sibling packages to 1.11.0, adding Claude Opus 5.6 (`claude-opus-5-6`) and Claude Sonnet 5.6 (`claude-sonnet-5-6`) on Anthropic, Gemini Helium (`gemini-helium`) as the Google AI Ultra plan default, decision and image model declarations in `models.json`, Radius default model selection and `(sub)` / `(payg)` footer billing status, clickable `file://` Markdown links (`markdown.showLinkUrls`), plain-path `@` file completion that preserves leading `@` and Unicode spaces in file tools, and significantly faster long-transcript streaming and long-prompt editing. Updates Feynman's Gemini model ranking so `gemini-helium` is recommended ahead of `gemini-4-*` and `gemini-3.5-flash-lite` on Google AI Ultra and Google instead of falling back alphabetically behind `gemini-3.5-flash-lite`.

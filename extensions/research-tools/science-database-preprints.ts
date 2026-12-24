@@ -1,5 +1,5 @@
 import {
-	arrayValue, cleanQuery, doiUrl, numberValue, recordValue,
+	arrayValue, cleanQuery, doiUrl, numberValue, parseDoiQuery, recordValue,
 	REQUEST_TIMEOUT_MS, safeLimit, SCIENCE_DB_SCHEMA, SCIENCE_DB_USER_AGENT, stringValue, withTimeout,
 } from "./science-database-utils.js";
 
@@ -160,8 +160,7 @@ export async function searchPreprints(params: SearchParams, server: PreprintServ
 		return preprintMeta(server, query, "funder-ror", { rorId, cursor: options.cursor, totalCount: totalFromPayload(payload, collection.length), returned: results.length, results }, { endpoints: [url.toString()] });
 	}
 
-	const cleanDoi = query.replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "");
-	const doi = /^10\.\d{4,9}\/\S+$/i.test(cleanDoi) ? cleanDoi : undefined;
+	const doi = parseDoiQuery(query);
 	const range = resolveWindow(options);
 	const cat = categorySuffix(options.category);
 	let url = doi ? preprintEndpoint(`/details/${server}/${doi}/na/json`) : preprintEndpoint(`/details/${server}/${range.dateFrom}/${range.dateTo}/${options.cursor}/json${cat}`);

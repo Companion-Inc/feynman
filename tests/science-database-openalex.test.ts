@@ -127,7 +127,7 @@ test("science database tool exposes OpenAlex works, graph, authors, sources, and
 				meta: { count: 2 },
 				results: [
 					work({ cited_by_count: 1200 }),
-					work({ id: "https://openalex.org/WLOW", title: "Duplicate DOI claimant", cited_by_count: 2 }),
+					work({ id: "https://openalex.org/WLOW", title: "Duplicate DOI claimant", cited_by_count: 2, is_retracted: true }),
 				],
 			});
 		}
@@ -172,7 +172,7 @@ test("science database tool exposes OpenAlex works, graph, authors, sources, and
 	const rateLimit = await tool?.execute("call-openalex-rate-limit", { source: "openalex", query: "rate-limit", limit: 1 });
 
 	const searchDetails = search?.details as { anonymousBudgetWarning?: string; credentialStatus: string; results: Array<{ openalexId: string; source: { sourceId: string }; authors: Array<{ authorId: string; orcid: string }> }> };
-	const detailDetails = detail?.details as { doiClaimants: Array<{ openalexId: string; citedByCount: number }>; doiResolutionNote: string; results: Array<{ abstract: string; referencedWorks: string[] }> };
+	const detailDetails = detail?.details as { doiClaimants: Array<{ openalexId: string; citedByCount: number; isRetracted: boolean }>; doiResolutionNote: string; results: Array<{ abstract: string; referencedWorks: string[] }> };
 	const citationDetails = citations?.details as { mode: string; results: Array<{ openalexId: string; title: string }> };
 	const referenceDetails = references?.details as { mode: string; referenceIds: string[]; results: Array<{ openalexId: string; title: string }> };
 	const authorSearchDetails = authorSearch?.details as { mode: string; results: Array<{ authorId: string; name: string }> };
@@ -189,6 +189,7 @@ test("science database tool exposes OpenAlex works, graph, authors, sources, and
 	assert.equal(searchDetails.results[0]?.authors[0]?.orcid, "https://orcid.org/0000-0001-0000-0000");
 	assert.equal(detailDetails.doiClaimants.length, 2);
 	assert.equal(detailDetails.doiClaimants[0]?.openalexId, "W2064815984");
+	assert.deepEqual(detailDetails.doiClaimants.map((claimant) => claimant.isRetracted), [false, true]);
 	assert.match(detailDetails.doiResolutionNote, /selected the most-cited claimant W2064815984/);
 	assert.equal(detailDetails.results[0]?.abstract, "CRISPR edits cells");
 	assert.deepEqual(detailDetails.results[0]?.referencedWorks, ["WREF1"]);
@@ -333,4 +334,33 @@ test("OpenAlex does not wait out a long 429", async () => {
 		/429 Too Many Requests\. Please retry in 30s/,
 	);
 	assert.equal(calls, 1);
+});
+
+test("OpenAlex decodes copied doi.org links and punctuation and does not fall back on DOI URL errors", async () => {
+	delete process.env.OPENALEX_API_KEY;
+	const requests: URL[] = [];
+	globalThis.fetch = async (input) => {
+		const url = new URL(String(input));
+		requests.push(url);
+		return jsonResponse({ meta: { count: 1 }, results: [work({ doi: "https://doi.org/10.1016/S0140-6736(97)11096-0", is_retracted: true })] });
+	};
+	const search = registerTools().get("feynman_science_database_search")!;
+	for (const query of ["https://doi.org/10.1016%2FS0140-6736%2897%2911096-0", "10.1016/S0140-6736(97)11096-0."]) {
+		const res = await search.execute("call-openalex-copied-doi", { source: "openalex", query });
+		const details = res.details as { results: Array<{ isRetracted: boolean }> };
+		assert.equal(requests.at(-1)?.searchParams.get("filter"), "doi:10.1016/S0140-6736(97)11096-0", query);
+		assert.equal(details.results[0]?.isRetracted, true);
+	}
+
+	const hosts: string[] = [];
+	globalThis.fetch = async (input) => {
+		const url = new URL(String(input));
+		hosts.push(url.hostname);
+		return new Response("unavailable", { status: 503, statusText: "Service Unavailable" });
+	};
+	await assert.rejects(
+		search.execute("call-openalex-doi-url-503", { source: "openalex", query: "https://doi.org/10.1038/nature14539" }),
+		/503 Service Unavailable/,
+	);
+	assert.deepEqual(hosts, ["api.openalex.org"]);
 });

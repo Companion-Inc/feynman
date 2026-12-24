@@ -13,8 +13,9 @@ The verifier post-processes a draft: it anchors each factual claim to a source f
 2. **Verify URLs** -- fetch each source with `fetch_content`. Dead links and redirects to unrelated content are replaced with an alternative, such as an archived copy, or removed along with claims that depended only on them.
 3. **Check meaning** -- a citation counts only if the source supports the specific number, quote, or conclusion attached to it.
 4. **Check paper identity** -- look up each cited DOI or arXiv ID in two indexes (arXiv or Crossref, plus OpenAlex or Semantic Scholar) and flag any title, year, or first-author mismatch instead of keeping the citation silently.
-5. **Audit results** -- scores, benchmarks, tables, figures, dataset sizes, and claims of improvement must map to a source URL, research note, raw artifact, or script. Anything that does not is removed or turned into a TODO.
-6. **Build Sources** -- a numbered list at the end where every entry is cited at least once and every citation has an entry.
+5. **Check retractions** -- look up each cited DOI in Crossref and OpenAlex. A retracted, withdrawn, or removed paper is not used as support for a claim; a corrected one is flagged with a link to the notice. When neither index returns the paper, its status is recorded as not checked.
+6. **Audit results** -- scores, benchmarks, tables, figures, dataset sizes, and claims of improvement must map to a source URL, research note, raw artifact, or script. Anything that does not is removed or turned into a TODO.
+7. **Build Sources** -- a numbered list at the end where every entry is cited at least once and every citation has an entry.
 
 It does not use words like `verified` or `confirmed` unless the underlying evidence is present. When it removes material, it adds a short Removed Unsupported Claims section.
 

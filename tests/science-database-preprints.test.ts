@@ -164,3 +164,23 @@ test("science database tool exposes bioRxiv and medRxiv parity modes", async () 
 	assert.deepEqual(usageStatsDetails.results.map((row) => row.month), ["2025-04", "2025-05"]);
 	assert.equal(requests.some((url) => url.includes("/usage/m/medrxiv/json")), true);
 });
+
+test("bioRxiv DOI lookups decode copied doi.org URLs and strip trailing punctuation", async () => {
+	const requests: string[] = [];
+	globalThis.fetch = async (input) => {
+		const url = String(input);
+		requests.push(url);
+		return jsonResponse({
+			messages: [{ status: "ok", total: "1", cursor: 0 }],
+			collection: [{ doi: "10.1101/2025.03.22.123456", title: "Copied DOI preprint", server: "biorxiv" }],
+		});
+	};
+	const tool = registerTools().get("feynman_science_database_search")!;
+	for (const query of ["https://doi.org/10.1101%2F2025.03.22.123456", "doi:10.1101/2025.03.22.123456."]) {
+		const res = await tool.execute("call-preprint-copied-doi", { source: "biorxiv", query });
+		const details = res.details as { searchMode: string; results: Array<{ doi?: string }> };
+		assert.equal(details.searchMode, "doi", query);
+		assert.equal(details.results[0]?.doi, "10.1101/2025.03.22.123456");
+		assert.match(requests.at(-1) ?? "", /\/details\/biorxiv\/10\.1101\/2025\.03\.22\.123456\/na\/json$/);
+	}
+});
