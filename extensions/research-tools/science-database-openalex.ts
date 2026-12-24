@@ -1,6 +1,6 @@
 import { createRequestPacer } from "./request-pacer.js";
 import {
-	arrayValue, booleanValue, cleanQuery, numberValue, parseKeyValueQuery, parseRetryAfterMs,
+	arrayValue, booleanValue, cleanQuery, numberValue, parseDoiQuery, parseKeyValueQuery, parseRetryAfterMs,
 	recordValue, REQUEST_TIMEOUT_MS, safeLimit, SCIENCE_DB_SCHEMA, SCIENCE_DB_USER_AGENT, sleep, stringValue, withTimeout,
 } from "./science-database-utils.js";
 
@@ -211,10 +211,8 @@ function normalizeWorkId(value: string): string {
 	const clean = value.trim();
 	const oa = clean.match(/^https?:\/\/openalex\.org\/(W\d+)$/i);
 	if (oa?.[1]) return oa[1].toUpperCase();
-	const doi = clean.match(/^https?:\/\/(?:dx\.)?doi\.org\/(10\..+)$/i);
-	if (doi?.[1]) return `doi:${doi[1]}`;
-	if (/^doi:\s*10\./i.test(clean)) return `doi:${clean.replace(/^doi:\s*/i, "")}`;
-	if (/^10\..+\/.+/.test(clean)) return `doi:${clean}`;
+	const parsedDoi = parseDoiQuery(clean);
+	if (parsedDoi) return `doi:${parsedDoi}`;
 	return /^W\d+$/i.test(clean) ? clean.toUpperCase() : clean;
 }
 

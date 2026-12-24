@@ -43,6 +43,24 @@ export function cleanQuery(query: string, message = "Science database search req
 
 export const doiUrl = (doi: string | undefined): string | undefined => (doi ? `https://doi.org/${doi}` : undefined);
 
+const DOI_QUERY_RE = /^(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)?(10\.\d{4,9}\/\S+)$/i;
+
+// Accepts a DOI as copied from links and prose: percent-encoded in a doi.org URL or ending a sentence.
+export function parseDoiQuery(query: string): string | undefined {
+	const trimmed = query.trim();
+	const normalized = /^https?:/i.test(trimmed)
+		? (() => {
+			try {
+				return decodeURIComponent(trimmed);
+			} catch {
+				return trimmed.replace(/%[0-9a-f]{2}/gi, (code) => String.fromCharCode(parseInt(code.slice(1), 16)));
+			}
+		})()
+		: trimmed;
+	const doi = DOI_QUERY_RE.exec(normalized)?.[1]?.replace(/[.,;]+$/, "");
+	return doi && /^10\.\d{4,9}\/\S+$/.test(doi) ? doi : undefined;
+}
+
 export const prune = <T extends Record<string, unknown>>(record: T): Record<string, unknown> =>
 	Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined));
 

@@ -91,3 +91,22 @@ test("a rate-limited Crossref DOI lookup retries once", async () => {
 	assert.equal(requests.length, 2);
 	assert.equal(details.returned, 1);
 });
+
+test("Crossref DOI parsing handles UTF-8 URLs, empty stripped suffixes, and mixed-case notice types", async () => {
+	const utf8 = await crossref("https://doi.org/10.1234%2Fcaf%C3%A9.", record({
+		DOI: "10.1234/café",
+		"updated-by": [
+			notice("Retraction", "10.1234/NOTICE", "publisher"),
+			notice("retraction", "10.1234/notice", "retraction-watch"),
+		],
+	}));
+	assert.equal(utf8.requests[0]!.pathname, `/works/${encodeURIComponent("10.1234/café")}`);
+	assert.equal(utf8.details.results[0]?.isRetracted, true);
+	assert.deepEqual(utf8.details.results[0]?.updatedBy, [
+		{ type: "Retraction", doi: "10.1234/NOTICE", date: "2010-02-06", sources: ["publisher", "retraction-watch"] },
+	]);
+
+	const emptySuffix = await crossref("10.1038/.", record({ items: [] }));
+	assert.equal(emptySuffix.requests[0]!.pathname, "/works");
+	assert.equal(emptySuffix.requests[0]!.searchParams.get("query"), "10.1038/.");
+});

@@ -9,7 +9,7 @@ import { searchPreprints } from "./science-database-preprints.js";
 import { searchPubMed } from "./science-database-pubmed.js";
 import {
 	arrayValue, cleanQuery, DEFAULT_LIMIT, doiUrl, formatText, MAX_LIMIT, numberValue,
-	parseRetryAfterMs, recordValue, REQUEST_TIMEOUT_MS, safeLimit, SCIENCE_DB_SCHEMA, sleep, stringValue, withTimeout,
+	parseDoiQuery, parseRetryAfterMs, recordValue, REQUEST_TIMEOUT_MS, safeLimit, SCIENCE_DB_SCHEMA, sleep, stringValue, withTimeout,
 } from "./science-database-utils.js";
 
 type ScienceDatabaseSource = "arxiv" | "biorxiv" | "crossref" | "europepmc" | "medrxiv" | "openalex" | "pubmed" | "semanticscholar";
@@ -51,14 +51,6 @@ const dateParts = (value: unknown) => {
 const crossrefPacer = createRequestPacer();
 export const withCrossrefPacing = <T>(polite: boolean, run: () => Promise<T>): Promise<T> => crossrefPacer(polite ? 400 : 1200, run);
 
-const CROSSREF_DOI_QUERY = /^(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)?(10\.\d{4,9}\/\S+)$/i;
-
-// Accepts a DOI as it gets copied from links and prose: percent-encoded in a doi.org URL, or ending a sentence.
-function crossrefLookupDoi(query: string): string | undefined {
-	const doi = CROSSREF_DOI_QUERY.exec(/^https?:/i.test(query) ? query.replace(/%[0-9a-f]{2}/gi, (code) => String.fromCharCode(parseInt(code.slice(1), 16))) : query)?.[1];
-	return doi?.replace(/[.,;]+$/, "");
-}
-
 type CrossrefNotice = { type: string; doi?: string; date?: string; sources: string[] };
 
 // Crossref lists one notice once per reporting source (publisher, Retraction Watch).
@@ -69,7 +61,7 @@ function crossrefNotices(value: unknown): CrossrefNotice[] {
 		const type = stringValue(entry.type);
 		if (!type) continue;
 		const doi = stringValue(entry.DOI);
-		const key = `${type}|${doi?.toLowerCase() ?? ""}`;
+		const key = `${type.toLowerCase()}|${doi?.toLowerCase() ?? ""}`;
 		const notice = notices.get(key) ?? { type, doi, sources: [] };
 		notice.date ??= dateParts(entry.updated);
 		const source = stringValue(entry.source);
@@ -89,7 +81,7 @@ function crossrefRecord(item: unknown): Record<string, unknown> {
 		publicationDate: dateParts(r["published-print"]) ?? dateParts(r["published-online"]) ?? dateParts(r.issued),
 		authors: arrayValue(r.author).map((a) => [stringValue(recordValue(a).given), stringValue(recordValue(a).family)].filter(Boolean).join(" ") || stringValue(recordValue(a).name)).filter((n): n is string => Boolean(n)).slice(0, 8),
 		citationCount: numberValue(r["is-referenced-by-count"]), url: stringValue(r.URL) ?? doiUrl(doi), ...(doiUrl(doi) ? { doiUrl: doiUrl(doi) } : {}),
-		...(updatedBy.some((notice) => notice.type === "retraction") ? { isRetracted: true } : {}),
+		...(updatedBy.some((notice) => notice.type.toLowerCase() === "retraction") ? { isRetracted: true } : {}),
 		...(updatedBy.length ? { updatedBy } : {}),
 		...(updateTo.length ? { updateTo } : {}),
 	};
@@ -99,7 +91,7 @@ async function searchCrossref(params: ScienceDatabaseSearchParams): Promise<Reco
 	const query = cleanQuery(params.query);
 	const mailto = process.env.CROSSREF_MAILTO?.trim() || process.env.NCBI_EMAIL?.trim();
 	// Crossref's text search does not match DOIs, so a DOI goes to the record route.
-	const lookupDoi = crossrefLookupDoi(query);
+	const lookupDoi = parseDoiQuery(query);
 	const url = new URL(`${CROSSREF_BASE}/works${lookupDoi ? `/${encodeURIComponent(lookupDoi)}` : ""}`);
 	url.search = new URLSearchParams({
 		...(lookupDoi ? {} : {
@@ -306,7 +298,8 @@ async function scienceDatabaseSearch(params: ScienceDatabaseSearchParams): Promi
 		return withIndexFallback(semanticScholar, openAlex, (reason) => `Semantic Scholar was unavailable (${reason}); these results are from OpenAlex.`);
 	}
 	try {
-		return await withIndexFallback(openAlex, OPENALEX_LOOKUP_QUERY.test(params.query.trim()) ? undefined : semanticScholar, (reason) => `OpenAlex was unavailable (${reason}); these results are from Semantic Scholar.`);
+		const isLookup = OPENALEX_LOOKUP_QUERY.test(params.query.trim()) || Boolean(parseDoiQuery(params.query));
+		return await withIndexFallback(openAlex, isLookup ? undefined : semanticScholar, (reason) => `OpenAlex was unavailable (${reason}); these results are from Semantic Scholar.`);
 	} catch (error) {
 		const arxivId = error instanceof Error ? /^OpenAlex has no work for doi:10\.48550\/arxiv\.(.+)$/i.exec(error.message)?.[1] : undefined;
 		if (!arxivId) throw error;

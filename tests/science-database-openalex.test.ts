@@ -335,3 +335,32 @@ test("OpenAlex does not wait out a long 429", async () => {
 	);
 	assert.equal(calls, 1);
 });
+
+test("OpenAlex decodes copied doi.org links and punctuation and does not fall back on DOI URL errors", async () => {
+	delete process.env.OPENALEX_API_KEY;
+	const requests: URL[] = [];
+	globalThis.fetch = async (input) => {
+		const url = new URL(String(input));
+		requests.push(url);
+		return jsonResponse({ meta: { count: 1 }, results: [work({ doi: "https://doi.org/10.1016/S0140-6736(97)11096-0", is_retracted: true })] });
+	};
+	const search = registerTools().get("feynman_science_database_search")!;
+	for (const query of ["https://doi.org/10.1016%2FS0140-6736%2897%2911096-0", "10.1016/S0140-6736(97)11096-0."]) {
+		const res = await search.execute("call-openalex-copied-doi", { source: "openalex", query });
+		const details = res.details as { results: Array<{ isRetracted: boolean }> };
+		assert.equal(requests.at(-1)?.searchParams.get("filter"), "doi:10.1016/S0140-6736(97)11096-0", query);
+		assert.equal(details.results[0]?.isRetracted, true);
+	}
+
+	const hosts: string[] = [];
+	globalThis.fetch = async (input) => {
+		const url = new URL(String(input));
+		hosts.push(url.hostname);
+		return new Response("unavailable", { status: 503, statusText: "Service Unavailable" });
+	};
+	await assert.rejects(
+		search.execute("call-openalex-doi-url-503", { source: "openalex", query: "https://doi.org/10.1038/nature14539" }),
+		/503 Service Unavailable/,
+	);
+	assert.deepEqual(hosts, ["api.openalex.org"]);
+});
