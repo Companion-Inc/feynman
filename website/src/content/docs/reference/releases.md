@@ -7,6 +7,10 @@ order: 4
 
 This page summarizes what changed in recent Feynman releases. GitHub releases use the same version-specific notes from the repository `RELEASES.md` file.
 
+## v0.5.91 - 2026-12-26
+
+- **Pi 1.12.0 and security audit cleanup.** Updates Pi and its sibling packages to 1.12.0 (`semver` `7.8.6`), fixing the moderate `semver` version-range ReDoS advisory ([GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6)) and removing its audit exception, adding Claude Opus 5.6 and Sonnet 5.6 on GitHub Copilot, Radius, Amazon Bedrock, and Cloudflare AI Gateway (so GitHub Copilot and Radius accounts now recommend `github-copilot/claude-opus-5.6` and `radius/claude-opus-5-6`), fixing `bash` timeout elapsed-time reporting for already-exited shells, preserving pre-registered MCP OAuth client sign-ins with server retries, showing pre-filled device-code login URLs, and clarifying Google AI Ultra sign-in wording and Radius MCP descriptions.
+
 ## v0.5.90 - 2026-12-24
 
 - **Retraction and correction notices.** Crossref results from `feynman_science_database_search` now include `updatedBy`, `updateTo`, and `isRetracted`, OpenAlex duplicate-DOI claimants expose `isRetracted`, and the `verifier` agent checks each cited DOI in Crossref and OpenAlex for retractions, withdrawals, removals, and corrections. Thanks to @theopsall (#410).

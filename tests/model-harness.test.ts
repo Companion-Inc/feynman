@@ -308,7 +308,7 @@ test("chooseRecommendedModel prefers Copilot Claude Opus over alphabetical order
 
 		const recommendation = await chooseRecommendedModel(authPath);
 
-		assert.equal(recommendation?.spec, "github-copilot/claude-opus-5.5");
+		assert.equal(recommendation?.spec, "github-copilot/claude-opus-5.6");
 		assert.match(recommendation?.reason ?? "", /GitHub Copilot/);
 	});
 });
@@ -599,7 +599,7 @@ for (const [provider, cred, expected] of [
 	["minimax", { type: "api_key", key: "minimax-test-key" }, /^minimax\/MiniMax-M4$/],
 	["minimax-cn", { type: "api_key", key: "minimax-test-key" }, /^minimax-cn\/MiniMax-M4$/],
 	["google-ai-ultra", { type: "oauth", access: "test-access", refresh: "test-refresh", expires: Date.now() + 3_600_000 }, /^google-ai-ultra\/gemini-helium$/],
-	["radius", { type: "api_key", key: "radius-test-key" }, /^radius\/claude-opus-5-5$/],
+	["radius", { type: "api_key", key: "radius-test-key" }, /^radius\/claude-opus-5-6$/],
 ] as const) {
 	test(`chooseRecommendedModel selects flagship model when authenticated with ${provider}`, async () => {
 		await withoutModelEnv(async () => {
