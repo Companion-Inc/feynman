@@ -1,9 +1,10 @@
 {
   "tui.input.newLine": [
     "ctrl+j",
-    "alt+enter"
+    "alt+enter",
+    "shift+enter"
   ],
   "app.message.followUp": [
-    "shift+enter"
+    "ctrl+enter"
   ]
 }
