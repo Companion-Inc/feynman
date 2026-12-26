@@ -384,12 +384,14 @@ test("buildModelStatusSnapshotFromRecords prefers Claude Opus 5.6 over Opus 5.5 
 	]);
 });
 
-test("Pi 1.11.0 exposes Claude 5.6, Gemini Helium, and GPT-6.3 Astra and resolves radius OAuth login", async () => {
+test("Pi 1.12.0 exposes Claude 5.6 (including Copilot and Radius), Gemini Helium, and GPT-6.3 Astra and resolves radius OAuth login", async () => {
 	const authPath = join(mkdtempSync(join(tmpdir(), "feynman-cat-auth-")), "auth.json");
 	writeFileSync(authPath, "{}\n", "utf8");
 	const supported = new Set((await getSupportedModelRecords(authPath)).map((m) => `${m.provider}/${m.id}`));
 	assert.equal(supported.has("anthropic/claude-opus-5-6"), true);
 	assert.equal(supported.has("anthropic/claude-sonnet-5-6"), true);
+	assert.equal(supported.has("github-copilot/claude-opus-5.6"), true);
+	assert.equal(supported.has("radius/claude-opus-5-6"), true);
 	assert.equal(supported.has("google/gemini-helium"), true);
 	assert.equal(supported.has("google-ai-ultra/gemini-helium"), true);
 	assert.equal(supported.has("openai/gpt-6.3-astra"), true);
