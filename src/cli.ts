@@ -269,7 +269,7 @@ async function runMain(appRoot: string, feynmanVersion: string | undefined): Pro
 	const feynmanHome = getFeynmanHome();
 	const feynmanAgentDir = getFeynmanAgentDir(feynmanHome);
 	ensureFeynmanHome(feynmanHome);
-	ensureFeynmanAgentDir(appRoot, feynmanHome, feynmanAgentDir);
+	ensureFeynmanAgentDir(feynmanHome, feynmanAgentDir);
 
 	const rawArgs = process.argv.slice(2);
 	const alphaPassthrough = resolveAlphaPassthroughArgs(rawArgs);

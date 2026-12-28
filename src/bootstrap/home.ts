@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { constants, copyFileSync, existsSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { getBootstrapStatePath } from "../config/paths.js";
@@ -9,6 +9,20 @@ type LegacyBootstrapState = {
 };
 
 const LEGACY_SYNCED_SCOPES: Record<string, string> = { themes: "themes", agents: "agents", skills: "skills" };
+
+// Feynman 0.3.6-0.5.91 copied a bundled keybindings.json that moved Shift+Enter
+// from newline to follow-up, overriding Pi's own defaults (Shift+Enter / Ctrl+J
+// for newlines; Alt+Enter, or Ctrl+Q on Windows/WSL, for follow-ups). Remove
+// unmodified legacy copies so existing installs inherit stock Pi defaults while
+// leaving any user-edited keybindings.json untouched.
+const LEGACY_BUNDLED_KEYBINDINGS = JSON.stringify(
+	{
+		"tui.input.newLine": ["ctrl+j", "alt+enter"],
+		"app.message.followUp": ["shift+enter"],
+	},
+	null,
+	2,
+);
 
 // Feynman <= 0.4.0 copied its themes, agents, and skills into the agent dir on
 // every launch. They now load from the Feynman Pi package, so remove the copies
@@ -34,7 +48,21 @@ function removeLegacySyncedAssets(home: string, agentDir: string): void {
 	rmSync(statePath, { force: true });
 }
 
-export function ensureFeynmanAgentDir(appRoot: string, home: string, agentDir: string): void {
+function removeLegacyBundledKeybindings(agentDir: string): void {
+	const keybindingsPath = resolve(agentDir, "keybindings.json");
+	if (!existsSync(keybindingsPath)) return;
+	try {
+		const normalized = readFileSync(keybindingsPath, "utf8").replace(/^\uFEFF/, "").replaceAll("\r\n", "\n").trim();
+		if (normalized === LEGACY_BUNDLED_KEYBINDINGS) {
+			rmSync(keybindingsPath, { force: true });
+		}
+	} catch {
+		// Another Feynman start may hold the file (Windows reports EBUSY) or the
+		// directory may be read-only. Never stop Feynman from starting.
+	}
+}
+
+export function ensureFeynmanAgentDir(home: string, agentDir: string): void {
 	removeLegacySyncedAssets(home, agentDir);
 	// pi-web-access reads web-search.json from PI_CODING_AGENT_DIR.
 	const legacyWebSearchPath = resolve(home, "web-search.json");
@@ -42,13 +70,5 @@ export function ensureFeynmanAgentDir(appRoot: string, home: string, agentDir: s
 	if (existsSync(legacyWebSearchPath) && !existsSync(webSearchPath)) {
 		renameSync(legacyWebSearchPath, webSearchPath);
 	}
-	const keybindingsPath = resolve(agentDir, "keybindings.json");
-	if (!existsSync(keybindingsPath)) {
-		try {
-			copyFileSync(resolve(appRoot, ".feynman", "config", "keybindings.json"), keybindingsPath, constants.COPYFILE_EXCL);
-		} catch {
-			// Another Feynman start may be writing it (Windows reports EBUSY). Pi
-			// uses its default keys without the file, and the next start copies it.
-		}
-	}
+	removeLegacyBundledKeybindings(agentDir);
 }

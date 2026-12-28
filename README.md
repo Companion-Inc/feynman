@@ -57,6 +57,8 @@ feynman deepresearch "mechanistic interpretability"
 
 Results are saved to `outputs/` (drafts to `papers/`). `/lit`, `/deepresearch`, and `/recipe` also write a provenance file listing the sources used and what was verified.
 
+In the interactive CLI, Enter sends your message, Shift+Enter (or Ctrl+J) inserts a new line, and Alt+Enter (Ctrl+Q on Windows and WSL) queues a follow-up. Run `/hotkeys` to inspect shortcuts or customize `~/.feynman/agent/keybindings.json`.
+
 ## Sources
 
 Feynman searches alphaXiv, Semantic Scholar, OpenAlex, arXiv, PubMed, Europe PMC, bioRxiv, medRxiv, Crossref, the web, and Hugging Face, and reads local PDFs and documents. Free `OPENALEX_API_KEY` and `SEMANTIC_SCHOLAR_API_KEY` keys avoid the shared rate limits. PubMed and Europe PMC full-text snippets preserve inline scientific terms and paragraph boundaries. It runs on stock [Pi](https://github.com/earendil-works/pi) with four research agents: researcher, verifier, reviewer, and writer. Add your own tools, such as a Zotero library, with `feynman mcp add`.
