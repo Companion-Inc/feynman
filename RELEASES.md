@@ -4,6 +4,10 @@ This file is the public release history for Feynman. Keep entries user-facing: w
 
 GitHub release notes are generated from the matching `## vX.Y.Z` section in this file.
 
+## v0.5.92 - 2026-12-28
+
+- **Restore Shift+Enter newlines using stock Pi keybindings.** Removes Feynman's legacy `.feynman/config/keybindings.json` override that moved `Shift+Enter` from newline to follow-up, restoring stock Pi's defaults (`Shift+Enter` and `Ctrl+J` insert a new line; `Alt+Enter`, or `Ctrl+Q` on Windows and WSL, queues a follow-up). Existing installs with Feynman's unmodified legacy `~/.feynman/agent/keybindings.json` are cleaned up automatically on startup, while custom user-edited `keybindings.json` files stay untouched. Thanks to @notenderdreams (#415) and @Musaab1103 (#416).
+
 ## v0.5.91 - 2026-12-26
 
 - **Pi 1.12.0 and security audit cleanup.** Updates Pi and its sibling packages to 1.12.0 (`semver` `7.8.6`), fixing the moderate `semver` version-range ReDoS advisory ([GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6)) and removing its audit exception, adding Claude Opus 5.6 and Sonnet 5.6 on GitHub Copilot, Radius, Amazon Bedrock, and Cloudflare AI Gateway (so GitHub Copilot and Radius accounts now recommend `github-copilot/claude-opus-5.6` and `radius/claude-opus-5-6`), fixing `bash` timeout elapsed-time reporting for already-exited shells, preserving pre-registered MCP OAuth client sign-ins with server retries, showing pre-filled device-code login URLs, and clarifying Google AI Ultra sign-in wording and Radius MCP descriptions.
