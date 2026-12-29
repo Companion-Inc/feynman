@@ -12,11 +12,14 @@ type Tool = {
 
 const originalFetch = globalThis.fetch;
 const originalApiKey = process.env.NCBI_API_KEY;
+const originalMinGap = process.env.NCBI_MIN_REQUEST_GAP_MS;
 
 afterEach(() => {
 	globalThis.fetch = originalFetch;
 	if (originalApiKey === undefined) delete process.env.NCBI_API_KEY;
 	else process.env.NCBI_API_KEY = originalApiKey;
+	if (originalMinGap === undefined) delete process.env.NCBI_MIN_REQUEST_GAP_MS;
+	else process.env.NCBI_MIN_REQUEST_GAP_MS = originalMinGap;
 	resetNcbiRateLimitForTests();
 	setRequestTimeoutForTests(0);
 });
@@ -67,6 +70,20 @@ test("keyed NCBI requests are spaced at the keyed rate", async () => {
 test("unkeyed NCBI requests are spaced at the wider anonymous rate", async () => {
 	const gaps = await measureGaps(ANON, 3);
 	for (const gap of gaps) assert.ok(gap >= 480, `expected >=480ms spacing, saw ${gap.toFixed(0)}ms`);
+});
+
+test("an empty NCBI_MIN_REQUEST_GAP_MS keeps the default spacing", async () => {
+	// .env.example ships the variable empty, and Number("") is 0, so treating
+	// a blank value as an override would switch the pacing off entirely.
+	for (const blank of ["", "   "]) {
+		process.env.NCBI_MIN_REQUEST_GAP_MS = blank;
+		const gaps = await measureGaps(ANON, 2);
+		for (const gap of gaps) assert.ok(gap >= 480, `blank override ${JSON.stringify(blank)} disabled pacing, saw ${gap.toFixed(0)}ms`);
+	}
+	// An explicit 0 is still the user's choice to turn pacing off.
+	process.env.NCBI_MIN_REQUEST_GAP_MS = "0";
+	const gaps = await measureGaps(ANON, 3);
+	for (const gap of gaps) assert.ok(gap < 80, `explicit 0 override should not pace, saw ${gap.toFixed(0)}ms`);
 });
 
 test("the PMC ID Converter host is rate limited too", async () => {
