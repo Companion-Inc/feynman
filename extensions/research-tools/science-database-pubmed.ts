@@ -59,7 +59,7 @@ async function send<T>(url: URL, accept: string, read: (response: Response) => P
 	}
 }
 
-const assertOk = (res: Response) => { if (!res.ok) throw new Error(`PubMed request failed: ${res.status} ${res.statusText}`); };
+const assertOk = (res: Response) => { if (!res.ok) throw new Error(`Falha na solicitação ao PubMed: ${res.status} ${res.statusText}`); };
 const fetchJson = (url: URL) => send(url, "application/json", async (r) => { assertOk(r); return recordValue(await r.json()); });
 const fetchText = (url: URL, accept = "application/xml,text/xml,text/plain,*/*") => send(url, accept, async (r) => { assertOk(r); return r.text(); });
 const fetchOptionalText = (url: URL) =>
@@ -88,7 +88,7 @@ function parseIdList(query: string, modes: string[], optionKeys = ["ids", "pmids
 }
 
 async function searchArticles(params: PubMedSearchParams): Promise<Record<string, unknown>> {
-	const query = cleanQuery(params.query, "PubMed search requires a non-empty query.");
+	const query = cleanQuery(params.query, "Informe uma consulta para pesquisar no PubMed.");
 	const options = queryOptions(query);
 	const searchTerm = removeOptions(stripMode(query, ["search"])) || query;
 	const limit = safeLimit(params.limit ?? numberValue(options.max_results) ?? numberValue(options.max));
@@ -126,18 +126,18 @@ async function searchArticles(params: PubMedSearchParams): Promise<Record<string
 
 async function fetchArticleMetadata(params: PubMedSearchParams): Promise<Record<string, unknown>> {
 	const pmids = parseIdList(params.query, ["metadata", "article", "get", "pmid"], ["pmids", "ids"]);
-	if (!pmids.length) throw new Error("PubMed metadata lookup requires at least one PMID.");
+	if (!pmids.length) throw new Error("Informe pelo menos um PMID para consultar metadados no PubMed.");
 	const url = eutilsUrl("efetch.fcgi", { db: "pubmed", id: pmids.slice(0, MAX_LIMIT).join(","), retmode: "xml" });
 	const results = parsePubmedArticles(await fetchText(url));
 	return pubmedMeta("metadata", params.query, [scrubEndpoint(url.toString())], {
-		requestedPmids: pmids, returned: results.length, results, importantLegalNotice: "Cite PubMed and returned DOI links when using article metadata in answers.",
+		requestedPmids: pmids, returned: results.length, results, importantLegalNotice: "Ao usar metadados de artigos nas respostas, cite o PubMed e inclua os links DOI retornados.",
 	});
 }
 
 async function convertArticleIds(params: PubMedSearchParams): Promise<Record<string, unknown>> {
 	const options = queryOptions(params.query);
 	const ids = parseIdList(params.query, ["convert", "id", "ids"], ["ids"]);
-	if (!ids.length) throw new Error("PubMed ID conversion requires ids, for example convert:35486828 id_type=pmid.");
+	if (!ids.length) throw new Error("Informe os identificadores para conversão no PubMed, por exemplo convert:35486828 id_type=pmid.");
 	const idType = (options.id_type ?? options.idtype ?? "pmid").toLowerCase();
 	const url = idconvUrl(ids, idType);
 	const results = listValue((await fetchJson(url)).records).map((item) => {
@@ -153,7 +153,7 @@ async function convertArticleIds(params: PubMedSearchParams): Promise<Record<str
 async function relatedArticles(params: PubMedSearchParams): Promise<Record<string, unknown>> {
 	const options = queryOptions(params.query);
 	const pmids = parseIdList(params.query, ["related", "link", "links"], ["pmids", "ids"]);
-	if (!pmids.length) throw new Error("PubMed related-article lookup requires at least one PMID.");
+	if (!pmids.length) throw new Error("Informe pelo menos um PMID para buscar artigos relacionados no PubMed.");
 	const linkType = options.link_type ?? options.linkname ?? "pubmed_pubmed";
 	const maxResults = safeLimit(numberValue(options.max_results) ?? numberValue(options.max) ?? params.limit ?? DEFAULT_LIMIT);
 	const url = eutilsUrl("elink.fcgi", { dbfrom: "pubmed", db: linkType.split("_")[1] || "pubmed", id: pmids.slice(0, MAX_LIMIT).join(","), retmode: "json", linkname: linkType });
@@ -174,7 +174,7 @@ async function relatedArticles(params: PubMedSearchParams): Promise<Record<strin
 
 async function fullTextArticles(params: PubMedSearchParams): Promise<Record<string, unknown>> {
 	const ids = parseIdList(params.query, ["fulltext", "full-text", "pmc"], ["pmcids", "ids"]);
-	if (!ids.length) throw new Error("PubMed full-text lookup requires a PMCID, for example fulltext:PMC5815332.");
+	if (!ids.length) throw new Error("Informe um PMCID para buscar o texto integral no PubMed, por exemplo fulltext:PMC5815332.");
 	const endpoints: string[] = [];
 	const results: Record<string, unknown>[] = [];
 	for (const raw of ids.slice(0, Math.min(safeLimit(params.limit), 5))) {
@@ -185,7 +185,7 @@ async function fullTextArticles(params: PubMedSearchParams): Promise<Record<stri
 		endpoints.push(availabilityUrl.toString());
 		const hit = recordValue(listValue(recordValue((await fetchJson(availabilityUrl)).resultList).result)[0]);
 		if (scalarString(hit.pmcid)?.toUpperCase() !== pmcid) {
-			results.push({ inputId: raw, pmcid, found: false, fullTextAvailable: false, fullTextStatus: "not_found", detail: "PMCID did not resolve via Europe PMC." });
+			results.push({ inputId: raw, pmcid, found: false, fullTextAvailable: false, fullTextStatus: "not_found", detail: "O Europe PMC não encontrou o PMCID." });
 			continue;
 		}
 		const base = { inputId: raw, pmcid, pmid: scalarString(hit.pmid) ?? scalarString(hit.id), doi: scalarString(hit.doi), title: scalarString(hit.title), found: true, fullTextAvailable: false, url: pmcUrl(pmcid) };
@@ -200,13 +200,13 @@ async function fullTextArticles(params: PubMedSearchParams): Promise<Record<stri
 	}
 	return pubmedMeta("fulltext", params.query, endpoints, {
 		delegatedSource: "Europe PMC open-access fullTextXML", returned: results.length, results,
-		importantLegalNotice: "Cite PubMed/PMC and DOI links when using returned full-text section snippets.",
+		importantLegalNotice: "Ao usar os trechos de texto integral retornados, cite o PubMed/PMC e inclua os links DOI.",
 	}, [NCBI_EUTILS_DOCS, EUROPE_PMC_DOCS]);
 }
 
 async function copyrightStatus(params: PubMedSearchParams): Promise<Record<string, unknown>> {
 	const pmids = parseIdList(params.query, ["copyright", "license"], ["pmids", "ids"]);
-	if (!pmids.length) throw new Error("PubMed copyright lookup requires at least one PMID.");
+	if (!pmids.length) throw new Error("Informe pelo menos um PMID para consultar direitos autorais no PubMed.");
 	const convUrl = idconvUrl(pmids, "pmid");
 	const efetchUrl = eutilsUrl("efetch.fcgi", { db: "pubmed", id: pmids.slice(0, MAX_LIMIT).join(","), retmode: "xml" });
 	const endpoints = [scrubEndpoint(convUrl.toString()), scrubEndpoint(efetchUrl.toString())];
@@ -264,7 +264,7 @@ async function citationLookup(params: PubMedSearchParams): Promise<Record<string
 			return prune({ journal: o.journal, year: o.year, volume: o.volume, first_page: o.first_page ?? o.page, author: o.author, key: o.key ?? `citation-${i + 1}` }) as CitationInput;
 		})
 		.filter((c) => c.journal || c.year || c.first_page || c.author);
-	if (!citations.length) throw new Error("PubMed citation lookup requires fields like citation journal=Nature year=2020 volume=580 first_page=123 author=Smith.");
+	if (!citations.length) throw new Error("Para consultar uma referência no PubMed, informe os campos no formato citation journal=Nature year=2020 volume=580 first_page=123 author=Smith.");
 	const bdata = citations.slice(0, MAX_LIMIT).map((c) => [c.journal ?? "", c.year ?? "", c.volume ?? "", c.first_page ?? "", c.author ?? "", c.key ?? "", ""].join("|")).join("\n");
 	const url = eutilsUrl("ecitmatch.cgi", { db: "pubmed", retmode: "text", bdata });
 	const lines = (await fetchText(url, "text/plain,*/*")).trim().split(/\r?\n/).filter(Boolean);

@@ -7,6 +7,7 @@ import { promptChoice, promptSecret, promptSelect, promptText, SetupCancelledErr
 import { openUrl } from "../system/open-url.js";
 import { printInfo, printSection, printSuccess, printWarning } from "../ui/terminal.js";
 import { MODEL_API_KEY_PROVIDERS, type ApiKeyProviderInfo } from "./api-key-providers.js";
+import { authMessage } from "./auth-messages.js";
 import { buildModelStatusSnapshotFromRecords, chooseRecommendedModel, getAuthenticatedModelRecords, getAvailableModelRecords, getSupportedModelRecords, isProClassModelSpec } from "./catalog.js";
 import { isLocalBaseUrl, normalizeProviderId, promptCustomProviderSetup, promptLiteLlmProviderSetup, promptLmStudioProviderSetup, verifyCustomProvider, type CustomProviderSetup } from "./custom-providers.js";
 import { upsertProviderBaseUrl, upsertProviderConfig } from "./models-json.js";
@@ -18,9 +19,9 @@ const LOCAL_API_KEY_SETUPS = MODEL_API_KEY_PROVIDERS.filter((p) => ["lm-studio",
 const LOCAL_PROVIDER_IDS = new Set(["ollama", "lm-studio", "vllm", "llama.cpp", "llama-cpp", "llamacpp"]);
 const PROVIDER_HINTS: Record<string, string> = { __custom__: "Ollama, vLLM, LM Studio, proxies", "lm-studio": "http://localhost:1234/v1", litellm: "http://localhost:4000/v1" };
 const CUSTOM_SETUPS: Record<string, { prompt: () => Promise<CustomProviderSetup | undefined>; cancel: string; saved: (id: string) => string }> = {
-	"lm-studio": { prompt: promptLmStudioProviderSetup, cancel: "LM Studio setup cancelled.", saved: () => "Saved LM Studio provider." },
-	litellm: { prompt: promptLiteLlmProviderSetup, cancel: "LiteLLM setup cancelled.", saved: () => "Saved LiteLLM provider." },
-	__custom__: { prompt: promptCustomProviderSetup, cancel: "Custom provider setup cancelled.", saved: (id) => `Saved custom provider: ${id}` },
+	"lm-studio": { prompt: promptLmStudioProviderSetup, cancel: "Configuração do LM Studio cancelada.", saved: () => "Provedor LM Studio salvo." },
+	litellm: { prompt: promptLiteLlmProviderSetup, cancel: "Configuração do LiteLLM cancelada.", saved: () => "Provedor LiteLLM salvo." },
+	__custom__: { prompt: promptCustomProviderSetup, cancel: "Configuração do provedor personalizado cancelada.", saved: (id) => `Provedor personalizado salvo: ${id}` },
 };
 
 const collectModelStatus = async (settingsPath: string, authPath: string) =>
@@ -47,11 +48,11 @@ export async function resolveModelProviderForCommand(authPath: string, input: st
 
 async function selectOAuthProvider(authPath: string, action: "login" | "logout"): Promise<OAuthProviderInfo | undefined> {
 	const providers = await getOAuthProviders(authPath);
-	if (providers.length === 0) { printWarning("No Pi OAuth model providers are available."); return undefined; }
+	if (providers.length === 0) { printWarning("Nenhum provedor de modelos com OAuth disponível no Pi."); return undefined; }
 	if (providers.length === 1) return providers[0];
 	const selection = await promptSelect<OAuthProviderInfo | "cancel">(
-		`Choose an OAuth provider to ${action}:`,
-		[...providers.map((p) => ({ value: p, label: p.name ?? p.id, hint: p.id })), { value: "cancel", label: "Cancel" }],
+		`Escolha um provedor OAuth para ${action === "login" ? "entrar" : "sair"}:`,
+		[...providers.map((p) => ({ value: p, label: p.name ?? p.id, hint: p.id })), { value: "cancel", label: "Cancelar" }],
 		providers[0],
 	);
 	return selection === "cancel" ? undefined : selection;
@@ -79,13 +80,13 @@ async function configureApiKeyProvider(authPath: string, providerId?: string): P
 	const provider = providerId
 		? providers.find((p) => p.id === normalizeProviderId(providerId))
 		: await promptSelect<ApiKeyProviderInfo | "cancel">(
-				"Choose an API-key provider:",
-				[...providers.map((p) => ({ value: p, label: p.label, hint: PROVIDER_HINTS[p.id] ?? p.envVar ?? p.id })), { value: "cancel", label: "Cancel" }],
+				"Escolha um provedor que usa chave de API:",
+				[...providers.map((p) => ({ value: p, label: p.label, hint: PROVIDER_HINTS[p.id] ?? p.envVar ?? p.id })), { value: "cancel", label: "Cancelar" }],
 				providers.find((p) => p.id === "openai") ?? providers[0],
 			).then((s) => (s === "cancel" ? undefined : s));
 	if (!provider) {
-		if (providerId) throw new Error(`Unknown API-key model provider: ${providerId}`);
-		printInfo("API key setup cancelled.");
+		if (providerId) throw new Error(`Provedor de modelos com chave de API desconhecido: ${providerId}`);
+		printInfo("Configuração da chave de API cancelada.");
 		return false;
 	}
 
@@ -102,30 +103,30 @@ async function configureApiKeyProvider(authPath: string, providerId?: string): P
 		return true;
 	}
 
-	printSection(`API Key: ${provider.label}`);
-	if (provider.envVar) printInfo(`Tip: to avoid writing secrets to disk, set ${provider.envVar} in your shell or .env.`);
+	printSection(`Chave de API: ${provider.label}`);
+	if (provider.envVar) printInfo(`Para usar a chave sem salvá-la em auth.json, defina ${provider.envVar} no terminal ou no arquivo .env.`);
 	const modelRuntime = await createModelRuntime(authPath);
 	const interaction = terminalAuthInteraction(provider.label, new AbortController().signal);
 	const signedIn = await modelRuntime.login(provider.id, "api_key", {
 		...interaction,
 		prompt: async (prompt: AuthPrompt) => {
 			if (prompt.type !== "secret") return interaction.prompt(prompt);
-			const secret = await promptSecret(prompt.message, prompt.signal, validateApiKeyInput);
-			if (!secret) throw new SetupCancelledError("no API key entered");
+			const secret = await promptSecret(authMessage(prompt.message), prompt.signal, validateApiKeyInput);
+			if (!secret) throw new SetupCancelledError("nenhuma chave de API informada");
 			return secret;
 		},
 	}).then(() => true, (error: unknown) => {
 		if (!(error instanceof SetupCancelledError)) throw error;
-		if (provider.envVar) printInfo(`Or set ${provider.envVar} and run feynman again.`);
+		if (provider.envVar) printInfo(`Você também pode definir ${provider.envVar} e executar feynman novamente.`);
 		return false;
 	});
 	if (!signedIn) return false;
-	printSuccess(`Saved ${provider.label} credentials in auth storage.`);
+	printSuccess(`Credenciais de ${provider.label} salvas no armazenamento de autenticação.`);
 
-	const baseUrl = await promptText("Base URL override (optional, include /v1 for OpenAI-compatible endpoints)", "");
+	const baseUrl = await promptText("URL base personalizada (opcional, inclua /v1 para APIs compatíveis com a OpenAI)", "");
 	if (baseUrl) {
 		const result = upsertProviderBaseUrl(getModelsJsonPath(authPath), provider.id, baseUrl);
-		if (result.ok) printSuccess(`Saved baseUrl override for ${provider.id} in models.json.`);
+		if (result.ok) printSuccess(`Valor personalizado de baseUrl para ${provider.id} salvo em models.json.`);
 		else printWarning(result.error);
 	}
 	await modelRuntime.refresh({ providers: [provider.id], allowNetwork: true, signal: AbortSignal.timeout(15_000) }).catch(() => undefined);
@@ -143,7 +144,7 @@ export const readCurrentModelSpec = async (settingsPath: string) => modelSpecFro
 export async function printModelList(settingsPath: string, authPath: string): Promise<void> {
 	const status = await collectModelStatus(settingsPath, authPath);
 	if (status.availableModels.length === 0) {
-		printWarning("No authenticated Pi models are currently available.");
+		printWarning("Nenhum modelo autenticado do Pi disponível no momento.");
 		for (const line of status.guidance) printInfo(line);
 		return;
 	}
@@ -151,16 +152,16 @@ export async function printModelList(settingsPath: string, authPath: string): Pr
 	for (const spec of status.availableModels) {
 		const [provider] = spec.split("/", 1);
 		if (provider !== lastProvider) { lastProvider = provider; printSection(provider!); }
-		const markers = [spec === status.current ? "current" : undefined, spec === status.recommended ? "recommended" : undefined].filter(Boolean);
+		const markers = [spec === status.current ? "atual" : undefined, spec === status.recommended ? "recomendado" : undefined].filter(Boolean);
 		printInfo(`${spec}${markers.length > 0 ? ` (${markers.join(", ")})` : ""}`);
 	}
 }
 
 export async function authenticateModelProvider(authPath: string, settingsPath?: string): Promise<boolean> {
-	const selection = await promptChoice("How do you want to authenticate?", [
-		"OAuth login (recommended: ChatGPT, Claude Max, Copilot, ...)",
-		"API key or custom provider (OpenAI, Anthropic, Google, local/self-hosted, ...)",
-		"Cancel",
+	const selection = await promptChoice("Como você quer se autenticar?", [
+		"Entrar com OAuth (recomendado para ChatGPT, Claude Max, Copilot e outros)",
+		"Chave de API ou provedor personalizado (OpenAI, Anthropic, Google, local, hospedagem própria etc.)",
+		"Cancelar",
 	], 0);
 	if (selection === 0) return loginModelProvider(authPath, undefined, settingsPath);
 	if (selection === 1) {
@@ -168,7 +169,7 @@ export async function authenticateModelProvider(authPath: string, settingsPath?:
 		if (configured) await maybeSetRecommendedDefaultModel(settingsPath, authPath);
 		return configured;
 	}
-	printInfo("Authentication cancelled.");
+	printInfo("Autenticação cancelada.");
 	return false;
 }
 
@@ -180,29 +181,30 @@ export async function getOrCreateDeviceId(authPath: string): Promise<string> {
 
 export function describeOAuthLoginFailure(providerId: string, error: unknown): unknown {
 	if (!(error instanceof Error) || !/invalid_grant|Missing authorization code/.test(error.message)) return error;
-	const alt = providerId === "openai" ? " Or sign in with `feynman model login openai-codex` instead." : "";
-	return new Error(`${error.message}\nThe sign-in was rejected, usually because of a stale browser session. Sign out of the provider's site in your browser, or use a private window, then run \`feynman model login ${providerId}\` again.${alt}`);
+	const alt = providerId === "openai" ? " Outra opção é entrar com `feynman model login openai-codex`." : "";
+	return new Error(`${error.message}\nLogin recusado. Isso costuma acontecer quando a sessão do navegador expira. Saia da conta no site do provedor ou use uma janela anônima. Depois, execute \`feynman model login ${providerId}\` novamente.${alt}`);
 }
 
 function terminalAuthInteraction(providerLabel: string, signal: AbortSignal): AuthInteraction {
 	return {
 		prompt: async (prompt: AuthPrompt) => {
-			if (prompt.type === "select") return promptSelect(prompt.message, prompt.options.map((o) => ({ value: o.id, label: o.label, hint: o.description })), undefined, prompt.signal);
-			if (prompt.type === "secret") return promptSecret(prompt.message, prompt.signal);
-			return promptText(prompt.message, "", prompt.placeholder, prompt.signal, prompt.type === "manual_code" ? "Paste the redirect URL or code, or finish signing in in the browser." : undefined);
+			const message = authMessage(prompt.message);
+			if (prompt.type === "select") return promptSelect(message, prompt.options.map((o) => ({ value: o.id, label: authMessage(o.label), hint: o.description && authMessage(o.description) })), undefined, prompt.signal);
+			if (prompt.type === "secret") return promptSecret(message, prompt.signal);
+			return promptText(message, "", prompt.placeholder, prompt.signal, prompt.type === "manual_code" ? "Cole a URL de redirecionamento ou o código, ou conclua o login no navegador." : undefined);
 		},
 		notify: (event: AuthEvent) => {
 			if (event.type === "auth_url") {
 				printSection(`Login: ${providerLabel}`);
-				if (openUrl(event.url)) printInfo("Opened the login URL in your browser.");
-				else printWarning("Couldn't open your browser automatically.");
-				printInfo(`Auth URL: ${event.url}`);
-				if (event.instructions) printInfo(event.instructions);
+				if (openUrl(event.url)) printInfo("A página de login foi aberta no navegador.");
+				else printWarning("Não foi possível abrir o navegador automaticamente.");
+				printInfo(`URL de autenticação: ${event.url}`);
+				if (event.instructions) printInfo(authMessage(event.instructions));
 			} else if (event.type === "device_code") {
 				printSection(`Login: ${providerLabel}`);
-				printInfo(`Visit ${event.verificationUri} and enter code: ${event.userCode}`);
+				printInfo(`Acesse ${event.verificationUri} e informe o código: ${event.userCode}`);
 				openUrl(event.verificationUri);
-			} else if (event.type === "progress" || event.type === "info") printInfo(event.message);
+			} else if (event.type === "progress" || event.type === "info") printInfo(authMessage(event.message));
 		},
 		signal,
 	};
@@ -211,7 +213,7 @@ function terminalAuthInteraction(providerLabel: string, signal: AbortSignal): Au
 export async function loginModelProvider(authPath: string, providerId?: string, settingsPath?: string): Promise<boolean> {
 	if (providerId) {
 		const resolved = await resolveModelProviderForCommand(authPath, providerId);
-		if (!resolved) throw new Error(`Unknown model provider: ${providerId}`);
+		if (!resolved) throw new Error(`Provedor de modelos desconhecido: ${providerId}`);
 		if (resolved.kind === "api-key") {
 			const configured = await configureApiKeyProvider(authPath, resolved.id);
 			if (configured) await maybeSetRecommendedDefaultModel(settingsPath, authPath);
@@ -222,8 +224,8 @@ export async function loginModelProvider(authPath: string, providerId?: string, 
 		? (await getOAuthProviders(authPath)).find((p) => p.id.toLowerCase() === providerId.trim().toLowerCase())
 		: await selectOAuthProvider(authPath, "login");
 	if (!provider) {
-		if (providerId) throw new Error(`Unknown model provider: ${providerId}`);
-		printInfo("Login cancelled.");
+		if (providerId) throw new Error(`Provedor de modelos desconhecido: ${providerId}`);
+		printInfo("Login cancelado.");
 		return false;
 	}
 	const modelRuntime = await createModelRuntime(authPath);
@@ -231,7 +233,7 @@ export async function loginModelProvider(authPath: string, providerId?: string, 
 	await modelRuntime
 		.login(provider.id, "oauth", terminalAuthInteraction(provider.name ?? provider.id, new AbortController().signal), { getDeviceId: () => deviceId })
 		.catch((error: unknown) => { throw describeOAuthLoginFailure(provider.id, error); });
-	printSuccess(`Model provider login complete: ${provider.id}`);
+	printSuccess(`Login concluído no provedor de modelos: ${provider.id}`);
 	await modelRuntime.refresh({ providers: [provider.id], allowNetwork: true, signal: AbortSignal.timeout(15_000) }).catch(() => undefined);
 	await maybeSetRecommendedDefaultModel(settingsPath, authPath);
 	return true;
@@ -243,14 +245,14 @@ export async function logoutModelProvider(authPath: string, providerId?: string)
 		const resolved = await resolveModelProviderForCommand(authPath, providerId);
 		const normalized = normalizeProviderId(providerId);
 		const target = resolved?.id ?? ((await modelRuntime.listCredentials()).some((c) => c.providerId === normalized) ? normalized : undefined);
-		if (!target) throw new Error(`Unknown model provider: ${providerId}`);
+		if (!target) throw new Error(`Provedor de modelos desconhecido: ${providerId}`);
 		await modelRuntime.logout(target);
-		return printSuccess(`Model provider logout complete: ${target}`);
+		return printSuccess(`Sessão encerrada no provedor de modelos: ${target}`);
 	}
 	const provider = await selectOAuthProvider(authPath, "logout");
-	if (!provider) return printInfo("Logout cancelled.");
+	if (!provider) return printInfo("Encerramento da sessão cancelado.");
 	await modelRuntime.logout(provider.id);
-	printSuccess(`Model provider logout complete: ${provider.id}`);
+	printSuccess(`Sessão encerrada no provedor de modelos: ${provider.id}`);
 }
 
 async function resolveAvailableModelSpec(authPath: string, input: string): Promise<string | undefined> {
@@ -276,31 +278,31 @@ export async function setDefaultModelSpec(settingsPath: string, authPath: string
 		const known = (await getSupportedModelRecords(authPath)).find((m) => `${m.provider}/${m.id}`.toLowerCase() === input || m.id.toLowerCase() === input);
 		if (known) {
 			const knownSpec = `${known.provider}/${known.id}`;
-			if (isProClassModelSpec(knownSpec)) throw new Error(`Pro-class model disabled: ${knownSpec}. Choose an approved research model.`);
+			if (isProClassModelSpec(knownSpec)) throw new Error(`Modelo Pro desativado: ${knownSpec}. Escolha um modelo de pesquisa aprovado.`);
 			if (await isLocalModelProvider(authPath, known.provider)) {
-				throw new Error(`${knownSpec} has no API key. Pi only lists a local provider when it has one: add "apiKey": "local" to the ${known.provider} provider in ${getModelsJsonPath(authPath)}.`);
+				throw new Error(`${knownSpec} não tem chave de API. O Pi só lista provedores locais com chave. Adicione "apiKey": "local" ao provedor ${known.provider} em ${getModelsJsonPath(authPath)}.`);
 			}
-			throw new Error(`${knownSpec} has no credentials. Run \`feynman model login ${known.provider}\` first.`);
+			throw new Error(`${knownSpec} não tem credenciais. Execute \`feynman model login ${known.provider}\` primeiro.`);
 		}
 		const modelId = input.slice(input.lastIndexOf("/") + 1);
 		const matches = (await getAvailableModelRecords(authPath)).map((m) => `${m.provider}/${m.id}`).filter((c) => c.toLowerCase().includes(modelId)).slice(0, 5);
-		throw new Error(`Unknown model: ${spec}.${matches.length > 0 ? ` Did you mean ${matches.join(", ")}?` : ""} Run \`feynman model list\` to see available models.`);
+		throw new Error(`Modelo desconhecido: ${spec}.${matches.length > 0 ? ` Você quis dizer ${matches.join(", ")}?` : ""} Execute \`feynman model list\` para ver os modelos disponíveis.`);
 	}
 	const [provider, ...rest] = resolvedSpec.split("/");
 	await flushGlobalSettingsWithRetry(settingsPath, (s) => { s.setDefaultModelAndProvider(provider!, rest.join("/")); });
-	printSuccess(`Research default model set to ${resolvedSpec}`);
+	printSuccess(`Modelo padrão de pesquisa definido como ${resolvedSpec}`);
 }
 
 export async function selectDefaultModel(settingsPath: string, authPath: string): Promise<void> {
 	const status = await collectModelStatus(settingsPath, authPath);
 	if (status.availableModels.length === 0) {
-		printWarning("No authenticated Pi models are currently available.");
+		printWarning("Nenhum modelo autenticado do Pi disponível no momento.");
 		for (const line of status.guidance) printInfo(line);
 		return;
 	}
 	const spec = await promptSelect(
-		"Choose the default research model:",
-		status.availableModels.map((value) => ({ value, label: value, hint: value === status.current ? "current" : value === status.recommended ? "recommended" : undefined })),
+		"Escolha o modelo padrão de pesquisa:",
+		status.availableModels.map((value) => ({ value, label: value, hint: value === status.current ? "atual" : value === status.recommended ? "recomendado" : undefined })),
 		status.current ?? status.recommended,
 	);
 	await setDefaultModelSpec(settingsPath, authPath, spec);
@@ -309,10 +311,10 @@ export async function selectDefaultModel(settingsPath: string, authPath: string)
 export async function runModelSetup(settingsPath: string, authPath: string): Promise<void> {
 	let status = await collectModelStatus(settingsPath, authPath);
 	while (status.availableModels.length === 0) {
-		const selection = await promptChoice("Choose how to configure model access:", [
-			"OAuth login (recommended: ChatGPT, Claude Max, Copilot, ...)",
-			"API key or custom provider (OpenAI, Anthropic, ZAI, Kimi, MiniMax, ...)",
-			"Cancel",
+		const selection = await promptChoice("Escolha como configurar o acesso aos modelos:", [
+			"Entrar com OAuth (recomendado para ChatGPT, Claude Max, Copilot e outros)",
+			"Chave de API ou provedor personalizado (OpenAI, Anthropic, ZAI, Kimi, MiniMax etc.)",
+			"Cancelar",
 		], 0);
 		if (selection === 2) throw new SetupCancelledError();
 		const done = await (selection === 0 ? loginModelProvider(authPath, undefined, settingsPath) : configureApiKeyProvider(authPath)).catch((e: unknown) => {
@@ -321,12 +323,12 @@ export async function runModelSetup(settingsPath: string, authPath: string): Pro
 		});
 		status = await collectModelStatus(settingsPath, authPath);
 		if (done && status.availableModels.length === 0) {
-			printWarning("No authenticated models are available yet.");
-			printInfo("If you configured a custom provider, ensure it has `apiKey` set in models.json.");
-			printInfo("Tip: run `feynman doctor` to see models.json path + load errors.");
+			printWarning("Ainda não há modelos autenticados disponíveis.");
+			printInfo("Se você configurou um provedor personalizado, confira se `apiKey` está definido em models.json.");
+			printInfo("Execute `feynman doctor` para ver o caminho de models.json e os erros de carregamento.");
 		}
 	}
-	if (status.currentValid) return printInfo(`Model: ${status.current}`);
+	if (status.currentValid) return printInfo(`Modelo: ${status.current}`);
 	const recommended = status.recommended ?? status.availableModels[0];
 	if (recommended) await setDefaultModelSpec(settingsPath, authPath, recommended);
 }

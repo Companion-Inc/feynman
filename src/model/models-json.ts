@@ -24,10 +24,10 @@ function readModelsJson(modelsJsonPath: string): Result<ModelsJson> {
 		const raw = readFileSync(modelsJsonPath, "utf8");
 		if (!raw.replace(/^\uFEFF/, "").trim()) return { ok: true, value: { providers: {} } };
 		const parsed = parseJsonText(raw);
-		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { ok: false, error: `Invalid models.json (expected an object): ${modelsJsonPath}` };
+		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { ok: false, error: `models.json inválido (esperava-se um objeto): ${modelsJsonPath}` };
 		return { ok: true, value: parsed as ModelsJson };
 	} catch (error) {
-		return { ok: false, error: `Failed to read models.json: ${error instanceof Error ? error.message : String(error)}` };
+		return { ok: false, error: `Falha ao ler models.json: ${error instanceof Error ? error.message : String(error)}` };
 	}
 }
 
@@ -38,7 +38,7 @@ function writeModelsJson(modelsJsonPath: string, next: ModelsJson): Result {
 		try { chmodSync(modelsJsonPath, 0o600); } catch {}
 		return { ok: true };
 	} catch (error) {
-		return { ok: false, error: `Failed to write models.json: ${error instanceof Error ? error.message : String(error)}` };
+		return { ok: false, error: `Falha ao gravar models.json: ${error instanceof Error ? error.message : String(error)}` };
 	}
 }
 
@@ -46,8 +46,8 @@ export const upsertProviderBaseUrl = (modelsJsonPath: string, providerId: string
 	upsertProviderConfig(modelsJsonPath, providerId, { baseUrl });
 
 export function upsertProviderConfig(modelsJsonPath: string, providerId: string, patch: ProviderConfigPatch): Result {
-	if (!providerId || typeof providerId !== "string") return { ok: false, error: "provider id must be a non-empty string" };
-	if (UNSAFE_PROVIDER_ID.test(providerId)) return { ok: false, error: `provider id "${providerId}" contains unsafe characters (dots or slashes)` };
+	if (!providerId || typeof providerId !== "string") return { ok: false, error: "O ID do provedor deve ser um texto não vazio" };
+	if (UNSAFE_PROVIDER_ID.test(providerId)) return { ok: false, error: `O ID do provedor "${providerId}" contém caracteres não permitidos (pontos ou barras)` };
 	const loaded = readModelsJson(modelsJsonPath);
 	if (!loaded.ok) return loaded;
 	const providers = { ...(loaded.value.providers && typeof loaded.value.providers === "object" ? loaded.value.providers : {}) };

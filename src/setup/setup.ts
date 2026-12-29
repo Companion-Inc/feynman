@@ -26,17 +26,17 @@ async function maybeInstallOptionalPackages(options: SetupOptions): Promise<void
 	const presets = listOptionalPackagePresets();
 	if (presets.length === 0) return;
 	const selected = await promptMultiSelect(
-		"Optional packages",
+		"Pacotes opcionais",
 		presets.map((p) => ({ value: p.name, label: p.name, hint: p.description })),
 		[],
 	);
-	if (selected.length === 0) return printInfo("No optional packages selected.");
+	if (selected.length === 0) return printInfo("Nenhum pacote opcional selecionado.");
 	for (const name of selected) {
 		const preset = presets.find((entry) => entry.name === name);
 		if (!preset) continue;
 		const exitCode = await installPiPackage({ ...options, feynmanAgentDir: dirname(options.authPath) }, preset.source);
-		if (exitCode === 0) printSuccess(`Installed optional preset: ${preset.name}`);
-		else printInfo(`Skipped optional preset ${preset.name}: install exited with ${exitCode}.`);
+		if (exitCode === 0) printSuccess(`Pacote opcional instalado: ${preset.name}`);
+		else printInfo(`Pacote opcional ${preset.name} ignorado. A instalação terminou com o código ${exitCode}.`);
 	}
 }
 
@@ -53,10 +53,10 @@ async function maybeConfirmAction(alreadyDone: boolean, doneMsg: string, questio
 export async function runSetup(options: SetupOptions): Promise<void> {
 	if (!isInteractiveTerminal()) {
 		for (const line of [
-			"Non-interactive terminal. Use explicit commands:",
-			"  feynman model login <provider>",
-			"  feynman model set <provider/model>",
-			"  # or configure API keys via env vars/auth.json and rerun `feynman model list`",
+			"Terminal não interativo. Use os comandos diretamente:",
+			"  feynman model login <provedor>",
+			"  feynman model set <provedor/modelo>",
+			"  # ou configure as chaves de API nas variáveis de ambiente ou em auth.json e execute novamente `feynman model list`",
 			"  feynman alpha login",
 			"  feynman doctor",
 		]) printInfo(line);
@@ -64,25 +64,25 @@ export async function runSetup(options: SetupOptions): Promise<void> {
 	}
 
 	try {
-		await promptIntro("Feynman setup");
+		await promptIntro("Configuração do Feynman");
 		await runModelSetup(options.settingsPath, options.authPath);
 		if (!options.modelOnly) {
 			await maybeInstallOptionalPackages(options);
 			await maybeConfirmAction(
 				isAlphaLoggedIn(),
-				"alphaXiv already configured.",
-				"Connect alphaXiv now?",
-				"Skipping alphaXiv login for now.",
-				async () => { await loginAlpha(); return "alphaXiv login complete"; },
-				"alphaXiv login skipped",
+				"O alphaXiv já está configurado.",
+				"Conectar ao alphaXiv agora?",
+				"Acesso ao alphaXiv adiado.",
+				async () => { await loginAlpha(); return "Login no alphaXiv concluído"; },
+				"Login no alphaXiv ignorado",
 			);
 			await maybeConfirmAction(
 				Boolean(resolveExecutable("pandoc", PANDOC_FALLBACK_PATHS)),
-				"Preview support already configured.",
-				"Install pandoc for preview/export support?",
-				"Skipping preview dependency install.",
+				"A pré-visualização já está configurada.",
+				"Instalar o Pandoc para pré-visualizar e exportar arquivos?",
+				"Instalação da dependência de pré-visualização ignorada.",
 				async () => setupPreviewDependencies().message,
-				"Preview setup skipped",
+				"Configuração da pré-visualização ignorada",
 			);
 		}
 
@@ -93,17 +93,17 @@ export async function runSetup(options: SetupOptions): Promise<void> {
 			await getAvailableModelRecords(options.authPath),
 			currentModel,
 		);
-		printSection("Ready");
-		printInfo(`Model: ${currentModel ?? "not set"}`);
-		printInfo(`alphaXiv: ${isAlphaLoggedIn() ? "configured" : "not configured"}`);
-		printInfo(`Preview: ${resolveExecutable("pandoc", PANDOC_FALLBACK_PATHS) ? "configured" : "not configured"}`);
+		printSection("Tudo pronto");
+		printInfo(`Modelo: ${currentModel ?? "não definido"}`);
+		printInfo(`alphaXiv: ${isAlphaLoggedIn() ? "configurado" : "não configurado"}`);
+		printInfo(`Pré-visualização: ${resolveExecutable("pandoc", PANDOC_FALLBACK_PATHS) ? "configurada" : "não configurada"}`);
 		printInfo(`Web: ${getPiWebAccessStatus().routeLabel}`);
-		if (modelStatus.recommended && !modelStatus.currentValid) printInfo(`Recommended model: ${modelStatus.recommended}`);
-		await promptOutro("Feynman is ready");
+		if (modelStatus.recommended && !modelStatus.currentValid) printInfo(`Modelo recomendado: ${modelStatus.recommended}`);
+		await promptOutro("O Feynman está pronto para uso");
 	} catch (error) {
 		if (error instanceof SetupCancelledError) {
 			if (!options.modelOnly) {
-				printInfo("Setup cancelled.");
+				printInfo("Configuração cancelada.");
 				if (!getCurrentModelSpec(options.settingsPath)) printInfo(noModelMessage());
 			}
 			return;

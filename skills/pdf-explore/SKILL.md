@@ -1,6 +1,6 @@
 ---
 name: pdf-explore
-description: Read, extract, and cross-check content across scientific PDFs. Use when a task needs methods, figures, tables, citations, accessions, or claims from multiple places in one or more papers.
+description: Lê, extrai e cruza informações de PDFs científicos. Use para conferir métodos, figuras, tabelas, citações, números de acesso e afirmações em diferentes trechos de um ou mais artigos.
 ---
 
 # PDF Explore

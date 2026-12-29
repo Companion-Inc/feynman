@@ -1,6 +1,6 @@
 ---
 name: ml-training-recipe
-description: Find implementable ML training recipes from papers, datasets, docs, and code. Use when the user wants to fine-tune, train, reproduce, or choose a practical ML method, dataset, hyperparameter setup, or benchmark recipe.
+description: Identifica procedimentos de treinamento de modelos com base em artigos, dados, documentação e código. Use para treinar, ajustar ou reproduzir modelos ou escolher métodos, dados, hiperparâmetros e testes.
 ---
 
 # ML Training Recipe

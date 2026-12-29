@@ -1,93 +1,96 @@
 ---
-description: Summarize a research source, paper, report, repository README, local artifact, or PDF using the RLM pattern — source stored on disk, never injected raw into context.
-args: <source> [--window-size <chars>] [--overlap <chars>] [--tier1-threshold <chars>] [--tier2-threshold <chars>]
+description: Resume artigos, relatórios, arquivos README, PDFs e outras fontes com leitura por trechos para textos longos.
+args: <fonte> [--window-size <caracteres>] [--overlap <caracteres>] [--tier1-threshold <caracteres>] [--tier2-threshold <caracteres>]
 section: Research Workflows
 topLevelCli: true
 ---
-Summarize the following research source: $@
+Resuma a seguinte fonte de pesquisa.
 
-Derive a short slug from the source filename or URL domain (lowercase, hyphens, no filler words, ≤5 words — e.g. `attention-is-all-you-need`). Use this slug for all files in this run.
+$@
 
-## Why this uses the RLM pattern
+Crie um identificador curto a partir do nome do arquivo ou do domínio da URL (até cinco palavras em minúsculas, sem termos supérfluos, separadas por hífens, como `attention-is-all-you-need`). Use o mesmo identificador em todos os arquivos desta execução.
 
-Standard summarization injects the full document into context. Above ~15k tokens, early content degrades as the window fills (context rot). This workflow keeps the document on disk as an external variable and reads only bounded windows — so context pressure is proportional to the window size, not the document size.
+## Por que usar o método RLM
 
-Tier 1 (below the Tier-1 threshold) is a deliberate exception: direct injection is safe for short inputs and windowed reading would add unnecessary friction.
+A sumarização convencional inclui o documento inteiro no contexto. Acima de cerca de 15 mil tokens, o modelo pode perder informações do início à medida que a janela se enche. Este fluxo mantém o documento em disco como variável externa e lê janelas limitadas. Assim, o uso de contexto depende do tamanho da janela.
 
-## Runtime knobs (context-window controls)
+O nível 1 é uma exceção intencional. Para entradas abaixo do primeiro limite, é seguro ler o texto diretamente e a divisão em janelas traria trabalho desnecessário.
 
-- `--window-size <chars>` (default: `6000`)
-- `--overlap <chars>` (default: `500`)
-- `--tier1-threshold <chars>` (default: `8000`)
-- `--tier2-threshold <chars>` (default: `60000`)
+## Controles da janela de contexto
 
-Rules:
-- Validate `window-size > overlap` and `tier1-threshold < tier2-threshold`; if invalid, stop and report a clear configuration error.
-- Log resolved values once per run: `[summarize] config window=<w> overlap=<o> tier1=<t1> tier2=<t2>`.
+- `--window-size <caracteres>` (padrão `6000`)
+- `--overlap <caracteres>` (padrão `500`)
+- `--tier1-threshold <caracteres>` (padrão `8000`)
+- `--tier2-threshold <caracteres>` (padrão `60000`)
 
----
+Confira se `window-size > overlap` e `tier1-threshold < tier2-threshold`. Se algum valor for inválido, pare e explique o erro de configuração.
 
-## Step 1 — Fetch, validate, measure
-
-Run all guards before any tier logic. A failure here is cheap; a failure mid-Tier-3 is not.
-
-- **GitHub repo URL** (`https://github.com/owner/repo` — exactly 4 slashes): fetch the raw README instead. Try `https://raw.githubusercontent.com/{owner}/{repo}/main/README.md`, then `/master/README.md`. A repo HTML page is not the document the user wants to summarize.
-- **Remote URL**: fetch to disk with `curl -sL -o outputs/.notes/<slug>-raw.txt <url>`. Do NOT use fetch_content — its return value enters context directly, bypassing the RLM external-variable principle.
-- **Local file or PDF**: copy or extract to `outputs/.notes/<slug>-raw.txt`. For PDFs, extract text via `pdftotext` or equivalent before measuring.
-- **Empty or failed fetch**: if the file is < 50 bytes after fetching, stop and surface the error to the user — do not proceed to tier selection.
-- **Binary content**: if the file is > 1 KB but contains < 100 readable text characters, stop and tell the user the content appears binary or unextracted.
-- **Existing output**: if `outputs/<slug>-summary.md` already exists, ask the user whether to overwrite or use a different slug. Do not proceed until confirmed.
-
-Measure decoded text characters (not bytes — UTF-8 multi-byte chars would overcount). Log: `[summarize] source=<source> slug=<slug> chars=<count>`
+Registre os valores usados uma vez por execução no formato `[summarize] config window=<w> overlap=<o> tier1=<t1> tier2=<t2>`.
 
 ---
 
-## Step 2 — Choose tier
+## Etapa 1 — Obtenção, validação e medição
 
-| Chars | Tier | Strategy |
+Faça todas as verificações antes de escolher o nível para evitar falhas dispendiosas no meio do nível 3.
+
+- **URL de repositório do GitHub** (`https://github.com/owner/repo`, exatamente quatro barras) — baixe o README em formato bruto. Tente `https://raw.githubusercontent.com/{owner}/{repo}/main/README.md` e depois `/master/README.md`. Evite resumir a página HTML do repositório.
+- **URL remota** — baixe para o disco com `curl -sL -o outputs/.notes/<slug>-raw.txt <url>`. Nunca use `fetch_content`, pois o retorno entraria diretamente no contexto e violaria o princípio de variável externa do RLM.
+- **Arquivo local ou PDF** — copie ou extraia o conteúdo para `outputs/.notes/<slug>-raw.txt`. Para PDFs, extraia o texto com `pdftotext` ou equivalente antes de medir.
+- **Arquivo vazio ou falha no download** — se o arquivo tiver menos de 50 bytes após o download, pare e informe o erro ao usuário antes de selecionar o nível.
+- **Conteúdo binário** — se o arquivo tiver mais de 1 KB e menos de 100 caracteres de texto legível, pare e avise que o conteúdo parece binário ou ainda precisa ser extraído.
+- **Resumo existente** — se `outputs/<slug>-summary.md` já existir, pergunte se o usuário deseja sobrescrevê-lo ou usar outro identificador. Aguarde a confirmação.
+
+Conte os caracteres do texto decodificado. Contar bytes inflaria o total para caracteres multibyte em UTF-8. Registre `[summarize] source=<source> slug=<slug> chars=<count>`.
+
+---
+
+## Etapa 2 — Escolha do nível
+
+| Caracteres | Nível | Estratégia |
 |---|---|---|
-| < `<tier1-threshold>` | 1 | Direct read — full content enters context (safe for short inputs) |
-| `<tier1-threshold>` – `<tier2-threshold>` | 2 | RLM-lite — windowed bash extraction, progressive notes to disk |
-| > `<tier2-threshold>` | 3 | Full RLM — bash chunking + parallel researcher subagents |
+| < `<tier1-threshold>` | 1 | Leitura direta do conteúdo completo, segura para textos curtos |
+| `<tier1-threshold>` – `<tier2-threshold>` | 2 | RLM simplificado com extração por janelas no Bash e notas progressivas em disco |
+| > `<tier2-threshold>` | 3 | RLM completo com divisão em blocos no Bash e subagentes de pesquisa em paralelo |
 
-Log: `[summarize] tier=<N> chars=<count>`
-
----
-
-## Tier 1 — Direct read
-
-Read `outputs/.notes/<slug>-raw.txt` in full. Summarize directly using the output format. Write to `outputs/<slug>-summary.md`.
+Registre `[summarize] tier=<N> chars=<count>`.
 
 ---
 
-## Tier 2 — RLM-lite windowed read
+## Nível 1 — Leitura direta
 
-The document stays on disk. Extract `<window-size>`-char windows via bash:
+Leia `outputs/.notes/<slug>-raw.txt` na íntegra. Resuma diretamente no formato de saída e salve em `outputs/<slug>-summary.md`.
+
+---
+
+## Nível 2 — Leitura por janelas com RLM simplificado
+
+Mantenha o documento em disco. Extraia janelas de `<window-size>` caracteres pelo Bash.
 
 ```python
-# WHY f.seek/f.read: the read tool uses line offsets, not char offsets.
-# For exact char-boundary windowing across arbitrary text, bash is required.
+# A ferramenta de leitura usa posições por linha.
+# Use o Bash para delimitar as janelas por caractere.
 with open("outputs/.notes/<slug>-raw.txt", encoding="utf-8") as f:
     f.seek(n * <window-size>)
     window = f.read(<window-size>)
 ```
 
-For each window:
-1. Extract key claims and evidence.
-2. Append to `outputs/.notes/<slug>-notes.md` before reading the next window. This is the checkpoint: if the session is interrupted, processed windows survive.
-3. Log: `[summarize] window <N>/<total> done`
+Para cada janela, siga as etapas abaixo.
 
-Synthesize `outputs/.notes/<slug>-notes.md` into `outputs/<slug>-summary.md`.
+1. Extraia as afirmações principais e as evidências.
+2. Acrescente as notas a `outputs/.notes/<slug>-notes.md` antes de ler a próxima janela. Assim, se a sessão for interrompida, o trabalho já feito estará salvo.
+3. Registre `[summarize] window <N>/<total> done`.
+
+Sintetize `outputs/.notes/<slug>-notes.md` em `outputs/<slug>-summary.md`.
 
 ---
 
-## Tier 3 — Full RLM parallel chunks
+## Nível 3 — RLM completo com blocos em paralelo
 
-Each chunk gets a fresh researcher subagent context window — context rot is impossible because no subagent sees more than `<window-size>` chars.
+Cada bloco recebe uma nova janela de contexto de um subagente de pesquisa. O limite de `<window-size>` caracteres por subagente evita sobrecarregar o contexto.
 
-WHY overlap matters: academic papers contain multi-sentence arguments that span chunk boundaries. The configured overlap ensures a cross-boundary claim appears fully in at least one adjacent chunk.
+Em artigos acadêmicos, argumentos com várias frases podem atravessar a divisão entre blocos. Use a sobreposição configurada para que uma afirmação dividida apareça inteira em pelo menos um dos blocos vizinhos.
 
-### 3a. Chunk the document
+### 3a. Divisão do documento
 
 ```python
 import os
@@ -103,81 +106,82 @@ while i < len(text):
     i += chunk_size - overlap
 
 for n, chunk in enumerate(chunks):
-    # Zero-pad index so files sort correctly (chunk-002 before chunk-010)
+    # Complete o índice com zeros para ordenar os arquivos (chunk-002 antes de chunk-010).
     with open(f"outputs/.notes/<slug>-chunk-{n:03d}.txt", "w", encoding="utf-8") as f:
         f.write(chunk)
 
 print(f"[summarize] chunks={len(chunks)} chunk_size={chunk_size} overlap={overlap}")
 ```
 
-### 3b. Confirm before spawning
+### 3b. Aviso antes da delegação
 
-Briefly summarize: "Source is ~<chars> chars -> <N> chunks -> <N> researcher subagents. Continuing with the chunked pass." Then continue automatically. Do not ask for confirmation or wait for a proceed response unless the user explicitly requested review before launching.
+Avise brevemente o usuário. “A fonte tem cerca de <chars> caracteres. Vou analisar <N> blocos com <N> subagentes de pesquisa.” Prossiga automaticamente. Só peça confirmação ou aguarde uma resposta se o usuário tiver solicitado a revisão antes da execução.
 
-### 3c. Dispatch researcher subagents
+### 3c. Distribuição das tarefas de pesquisa
 
-Use one async workflow with a stable key for each chunk and a concurrency limit of four: write the script to `outputs/.plans/<slug>-workflow.js` with the write tool, then, after the write succeeds, in a later tool call (not in parallel with the write), call `subagent_workflow` with `{ "file": "./outputs/.plans/<slug>-workflow.js", "async": true, "options": { "globalConcurrencyLimit": 4 } }`. Expand the example item below for the actual chunk inventory; retain the single-source restriction and name the output path inside every child's task; items take no `output` field.
+Use um único fluxo assíncrono, com uma chave estável por bloco e limite de quatro tarefas simultâneas. Salve o script em `outputs/.plans/<slug>-workflow.js` com a ferramenta de escrita. Somente após a gravação bem-sucedida, em uma chamada posterior e nunca em paralelo com a escrita, acione `subagent_workflow` com `{ "file": "./outputs/.plans/<slug>-workflow.js", "async": true, "options": { "globalConcurrencyLimit": 4 } }`. Adapte o exemplo abaixo à lista real de blocos. Mantenha a restrição de fonte única e indique o caminho de saída dentro da tarefa de cada subagente. Omita `output` dos itens.
 
 ```js
 return await runs.all([
-  { key: "chunk-NNN", agent: "researcher", task: "Read ONLY outputs/.notes/<slug>-chunk-NNN.txt. Extract: (1) key claims, (2) methodology or technical approach, (3) cited evidence. Do NOT use web_search or fetch external URLs — this is single-source summarization. If a claim appears to start or end mid-sentence at the file boundary, mark it BOUNDARY PARTIAL. Write to outputs/.notes/<slug>-summary-chunk-NNN.md." },
+  { key: "chunk-NNN", agent: "researcher", task: "Leia APENAS outputs/.notes/<slug>-chunk-NNN.txt. Extraia as afirmações principais, a metodologia ou abordagem técnica e as evidências citadas. Não use web_search nem acesse URLs externas. O resumo deve se limitar a essa fonte. Se uma afirmação parecer cortada no início ou no fim do arquivo, marque-a com BOUNDARY PARTIAL. Salve em outputs/.notes/<slug>-summary-chunk-NNN.md." },
 ]);
 ```
 
-Consume completion results before aggregation. `runs.all` returns an ordered array including ordinary child failures; inspect each `ok` and error. A validation or infrastructure failure can still fail the workflow. Relative output paths resolve against the workspace; verify each chunk summary on disk, and use the returned output reference for any that is missing. Record missing or failed chunks rather than treating an async launch receipt as a finished summary.
+Leia os resultados concluídos antes de agregá-los. `runs.all` devolve uma lista ordenada, inclusive com as falhas comuns dos subagentes. Inspecione cada `ok` e erro. Falhas de validação ou infraestrutura ainda podem interromper o fluxo. Os caminhos relativos partem da área de trabalho. Confira se os resumos de cada bloco estão em disco e use a referência devolvida para localizar os que faltarem. Registre os blocos ausentes e as falhas. O aviso de início assíncrono é insuficiente para considerar o resumo concluído.
 
-### 3d. Aggregate
+### 3d. Agregação
 
-After all subagents return, verify every expected `outputs/.notes/<slug>-summary-chunk-NNN.md` exists. Note any missing chunk indices — they will appear in the Coverage gaps section of the output. Do not abort on partial coverage; a partial summary with gaps noted is more useful than no summary.
+Quando todos os subagentes retornarem, confira se cada `outputs/.notes/<slug>-summary-chunk-NNN.md` esperado existe. Registre os índices dos blocos ausentes na seção Lacunas de cobertura. Se a cobertura for parcial, prossiga e indique as lacunas.
 
-When synthesizing:
-- **Deduplicate**: a claim in multiple chunks is one claim — keep the most complete formulation.
-- **Resolve boundary conflicts**: for adjacent-chunk contradictions, prefer the version with more supporting context.
-- **Remove BOUNDARY PARTIAL markers** where a complete version exists in a neighbouring chunk.
+Ao sintetizar, siga estas orientações.
 
-Write to `outputs/<slug>-summary.md`.
+- **Elimine repetições** — mantenha a formulação mais completa de cada afirmação repetida em vários blocos.
+- **Resolva conflitos entre blocos** — quando houver contradições entre blocos vizinhos, prefira a versão com mais contexto de apoio.
+- **Remova os marcadores BOUNDARY PARTIAL** quando houver uma versão completa em um bloco vizinho.
+
+Salve em `outputs/<slug>-summary.md`.
 
 ---
 
-## Output format
+## Formato de saída
 
-All tiers produce the same artifact at `outputs/<slug>-summary.md`:
+Todos os níveis geram o mesmo tipo de documento em `outputs/<slug>-summary.md`.
 
 ```markdown
-# Summary: [document title or source filename]
+# Resumo de [título do documento ou nome do arquivo de origem]
 
-**Source:** [URL or file path]
-**Date:** [YYYY-MM-DD]
-**Tier:** [1 / 2 (N windows) / 3 (N chunks)]
+**Fonte** — [URL ou caminho do arquivo]
+**Data** — [AAAA-MM-DD]
+**Nível** — [1 / 2 (N janelas) / 3 (N blocos)]
 
-## Key Claims
-[3-7 most important assertions, each as a bullet]
+## Afirmações principais
+[Liste de três a sete afirmações centrais, uma por item.]
 
-## Field Context
-[Where the source positions itself, which prior work or research line it claims to extend, and what remains source-inferred rather than externally checked. Do not invent author/lab background; use `/lit` for a corpus-level view.]
+## Contexto na área
+[Explique como a fonte se posiciona, quais trabalhos ou linhas de pesquisa ela afirma ampliar e quais inferências ainda carecem de verificação externa. Não invente informações sobre autores ou laboratórios. Use `/lit` para uma visão do conjunto de publicações.]
 
-## Technical Hinges
-[2-4 contributions or decisions that the source turns on, ranked by originality and importance. For each hinge, name the contrast with prior work when the source gives enough evidence.]
+## Pontos técnicos decisivos
+[Classifique de duas a quatro contribuições ou decisões essenciais por originalidade e importância. Compare cada uma com os trabalhos anteriores quando a fonte oferecer evidências suficientes.]
 
-## Methodology From Primitives
-[Approach, dataset, evidence type, evaluation, baselines, and failure modes explained from first principles. Omit only when the source has no methodology or evidence section.]
+## Fundamentos da metodologia
+[Explique desde os princípios básicos a abordagem, os dados, o tipo de evidência, a avaliação, as referências de comparação e as possíveis falhas. Omita apenas se a fonte não tiver seção de metodologia ou evidências.]
 
-## Limitations
-[What the source explicitly flags as weak, incomplete, or out of scope]
+## Limitações
+[Indique o que a fonte identifica explicitamente como frágil, incompleto ou fora do escopo.]
 
-## Follow-up Questions
-[3 questions that would change the next research decision, grounded in the source's discussion, limitations, results, or open problems]
+## Perguntas para aprofundar
+[Formule três perguntas que mudariam a próxima decisão de pesquisa, com base na discussão, nas limitações, nos resultados ou nos problemas em aberto da fonte.]
 
-## Verdict
-[One paragraph: what this document establishes, its credibility, who should read it]
+## Parecer
+[Em um parágrafo, explique o que o documento demonstra, qual é sua credibilidade e quem deveria lê-lo.]
 
-## Sources
-1. [Title or filename] — [URL or file path]
+## Fontes
+1. [Título ou nome do arquivo] — [URL ou caminho do arquivo]
 
-## Coverage gaps *(Tier 3 only — omit if all chunks succeeded)*
-[Missing chunk indices and their approximate byte ranges]
+## Lacunas de cobertura *(apenas no nível 3, se algum bloco falhar)*
+[Índices dos blocos ausentes e seus intervalos aproximados em bytes]
 ```
 
-Before you stop, verify on disk that `outputs/<slug>-summary.md` exists.
+Antes de terminar, confira se `outputs/<slug>-summary.md` existe em disco.
 
-Sources contains only the single source confirmed reachable in Step 1. No verifier subagent is needed — there are no URLs constructed from memory to verify.
+Inclua em Fontes apenas a fonte cuja disponibilidade foi confirmada na etapa 1. Dispense o subagente `verifier`, pois não há URLs reconstruídas de memória para verificar.

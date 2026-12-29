@@ -38,15 +38,15 @@ test("printSearchStatus marks config path and prints setup hint when web-search.
 
 	const output = captureConsoleLog(() => printSearchStatus(status)).map(stripAnsi);
 
-	const configLine = output.find((line) => line.includes("Config path:"));
-	assert.ok(configLine, "expected Config path line");
-	assert.ok(configLine!.includes("(not created yet)"), `expected '(not created yet)' marker, got: ${configLine}`);
+	const configLine = output.find((line) => line.includes("Arquivo de configuração:"));
+	assert.ok(configLine, "expected configuration path line");
+	assert.ok(configLine!.includes("(ainda não criado)"), `expected '(ainda não criado)' marker, got: ${configLine}`);
 	assert.ok(
 		output.some((line) => line.toLowerCase().includes("feynman search set")),
 		"expected a hint referencing `feynman search set`",
 	);
 	assert.ok(
-		output.some((line) => line.includes("Gemini browser fallback: disabled")),
+		output.some((line) => line.includes("Uso do Gemini no navegador como alternativa: desativado")),
 		"expected Gemini browser fallback to be disabled by default",
 	);
 });
@@ -59,9 +59,9 @@ test("printSearchStatus omits marker and hint when web-search.json exists", () =
 
 	const output = captureConsoleLog(() => printSearchStatus(status)).map(stripAnsi);
 
-	const configLine = output.find((line) => line.includes("Config path:"));
-	assert.ok(configLine, "expected Config path line");
-	assert.ok(!configLine!.includes("(not created yet)"), `did not expect '(not created yet)' marker: ${configLine}`);
+	const configLine = output.find((line) => line.includes("Arquivo de configuração:"));
+	assert.ok(configLine, "expected configuration path line");
+	assert.ok(!configLine!.includes("(ainda não criado)"), `did not expect '(ainda não criado)' marker: ${configLine}`);
 	assert.ok(
 		!output.some((line) => line.toLowerCase().includes("feynman search set")),
 		"did not expect a setup hint when config exists",
@@ -72,7 +72,7 @@ test("setSearchProvider rejects removed built-ins unless defined under customSea
 	const root = mkdtempSync(join(tmpdir(), "feynman-search-custom-"));
 	const configPath = getPiWebSearchConfigPath(root);
 
-	assert.throws(() => setSearchProvider("serper", undefined, configPath), /Usage: feynman search set/);
+	assert.throws(() => setSearchProvider("serper", undefined, configPath), /Uso: feynman search set/);
 
 	savePiWebAccessConfig({
 		customSearchProviders: {
@@ -80,9 +80,9 @@ test("setSearchProvider rejects removed built-ins unless defined under customSea
 		},
 	}, configPath);
 
-	assert.throws(() => setSearchProvider("serper", "secret-key", configPath), /takes no API key/);
+	assert.throws(() => setSearchProvider("serper", "secret-key", configPath), /não aceita chave de API/);
 
 	const output = captureConsoleLog(() => setSearchProvider("serper", undefined, configPath));
-	assert.ok(output.some((line) => line.includes("Web search provider set to serper.")));
+	assert.ok(output.some((line) => line.includes("Provedor de busca na web definido como serper.")));
 	assert.equal(loadPiWebAccessConfig(configPath).searchProvider, "serper");
 });

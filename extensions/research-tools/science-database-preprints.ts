@@ -25,7 +25,7 @@ const preprintEndpoint = (path: string) => new URL(`${PREPRINT_API_BASE}${path}`
 const fetchJson = (url: URL) =>
 	withTimeout(REQUEST_TIMEOUT_MS, async (signal) => {
 		const res = await fetch(url, { headers: { accept: "application/json", "user-agent": SCIENCE_DB_USER_AGENT }, signal });
-		if (!res.ok) throw new Error(`Preprint database request failed: ${res.status} ${res.statusText}`);
+		if (!res.ok) throw new Error(`Falha na solicitação à base de preprints: ${res.status} ${res.statusText}`);
 		return recordValue(await res.json());
 	});
 
@@ -116,12 +116,12 @@ export async function searchPreprints(params: SearchParams, server: PreprintServ
 	const limit = safeLimit(params.limit);
 
 	if (/^categories$/i.test(query)) {
-		return preprintMeta(server, query, "categories", { returned: BIORXIV_CATEGORIES.length, results: [...BIORXIV_CATEGORIES] }, { note: "bioRxiv subject category list mirrored as Feynman-owned connector metadata." });
+		return preprintMeta(server, query, "categories", { returned: BIORXIV_CATEGORIES.length, results: [...BIORXIV_CATEGORIES] }, { note: "O Feynman mantém uma cópia da lista de categorias temáticas do bioRxiv nos metadados do conector." });
 	}
 	if (/^(content-stats|content statistics|stats:content|usage-stats|usage statistics|stats:usage)\b/i.test(query)) {
 		const isContent = /^(content-stats|content statistics|stats:content)\b/i.test(query);
 		if (isContent && server !== "biorxiv") {
-			throw new Error("bioRxiv content summary statistics are available from source=biorxiv; use usage-stats for server-specific bioRxiv/medRxiv usage statistics.");
+			throw new Error("Use source=biorxiv para obter estatísticas gerais do conteúdo do bioRxiv. Para estatísticas de uso de cada servidor (bioRxiv ou medRxiv), use usage-stats.");
 		}
 		const url = preprintEndpoint(isContent ? `/sum/${options.interval}/json` : `/usage/${options.interval}/${server}/json`);
 		const payload = await fetchJson(url);
@@ -139,8 +139,8 @@ export async function searchPreprints(params: SearchParams, server: PreprintServ
 	if (/^(published|pubs)\b/i.test(query) || options.publisher) {
 		const range = resolveWindow(options);
 		if (options.publisher) {
-			if (server !== "biorxiv") throw new Error("Publisher-prefix published-preprint lookup is bioRxiv-only.");
-			if (!/^10\.\d{4,9}$/.test(options.publisher)) throw new Error(`Publisher prefix must look like 10.1038, got ${options.publisher}.`);
+			if (server !== "biorxiv") throw new Error("A busca de preprints publicados pelo prefixo da editora só está disponível no bioRxiv.");
+			if (!/^10\.\d{4,9}$/.test(options.publisher)) throw new Error(`O prefixo da editora deve seguir o formato 10.1038. Valor recebido: ${options.publisher}.`);
 		}
 		const url = preprintEndpoint(options.publisher ? `/publisher/${options.publisher}/${range.dateFrom}/${range.dateTo}/${options.cursor}` : `/pubs/${server}/${range.dateFrom}/${range.dateTo}/${options.cursor}/json`);
 		const payload = await fetchJson(url);
@@ -152,7 +152,7 @@ export async function searchPreprints(params: SearchParams, server: PreprintServ
 		const range = resolveWindow(options);
 		const raw = (((options.funderRorId ?? options.searchText ?? query).trim().split("/").pop()) ?? query).toLowerCase();
 		const rorId = raw.replace(/^(?:funder|ror):\s*/i, "");
-		if (!/^[0-9a-z]{9}$/.test(rorId)) throw new Error(`Funder lookup requires a 9-character ROR ID, got ${raw || query}.`);
+		if (!/^[0-9a-z]{9}$/.test(rorId)) throw new Error(`A consulta da instituição financiadora exige um ID ROR de 9 caracteres. Valor recebido: ${raw || query}.`);
 		const url = preprintEndpoint(`/funder/${server}/${range.dateFrom}/${range.dateTo}/${rorId}/${options.cursor}/json${categorySuffix(options.category)}`);
 		const payload = await fetchJson(url);
 		const collection = arrayValue(payload.collection);

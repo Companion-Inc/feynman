@@ -38,24 +38,24 @@ async function fetchWithTimeoutAndRetry(url: string, errorPrefix: string): Promi
 			}
 			if (!response.ok) {
 				const suffix = !token && (response.status === 401 || response.status === 429)
-					? " Set HF_TOKEN (or HUGGINGFACE_HUB_TOKEN) for authenticated access and higher rate limits."
+					? " Defina HF_TOKEN (ou HUGGINGFACE_HUB_TOKEN) para autenticar o acesso e aumentar o limite de solicitações."
 					: "";
 				throw new Error(`${errorPrefix}: ${response.status} ${response.statusText}${suffix}`);
 			}
 			return response;
 		} catch (error) {
 			if (error instanceof Error && error.name === "AbortError") {
-				throw new Error(`Hugging Face did not respond within ${REQUEST_TIMEOUT_MS / 1000} s. Retry, or set HF_TOKEN if rate-limited.`);
+				throw new Error(`O Hugging Face não respondeu em ${REQUEST_TIMEOUT_MS / 1000} s. Tente novamente ou defina HF_TOKEN se tiver atingido o limite de solicitações.`);
 			}
 			throw error;
 		}
 	}
-	throw new Error(`${errorPrefix}: retry limit exceeded`);
+	throw new Error(`${errorPrefix}: limite de tentativas excedido`);
 }
 
 async function datasetInfo(dataset: string): Promise<unknown> {
 	const encoded = encodeRepoId(dataset.trim());
-	const record = recordValue(await (await fetchWithTimeoutAndRetry(`${HF_API_BASE}/datasets/${encoded}`, "Hugging Face request failed")).json());
+	const record = recordValue(await (await fetchWithTimeoutAndRetry(`${HF_API_BASE}/datasets/${encoded}`, "Falha na solicitação ao Hugging Face")).json());
 	const card = recordValue(record.cardData);
 	return {
 		id: record.id,
@@ -81,7 +81,7 @@ async function repoFiles(params: { repo: string; repoType: RepoType; revision?: 
 	const cleanPath = params.path?.trim().replace(/^\/+/, "");
 	const pathSuffix = cleanPath ? `/${cleanPath.split("/").map(encodeURIComponent).join("/")}` : "";
 	const query = new URLSearchParams({ recursive: params.recursive ? "true" : "false" });
-	const data = await (await fetchWithTimeoutAndRetry(`${HF_API_BASE}/${API_SEGMENT[params.repoType]}/${encoded}/tree/${revision}${pathSuffix}?${query}`, "Hugging Face request failed")).json();
+	const data = await (await fetchWithTimeoutAndRetry(`${HF_API_BASE}/${API_SEGMENT[params.repoType]}/${encoded}/tree/${revision}${pathSuffix}?${query}`, "Falha na solicitação ao Hugging Face")).json();
 	const files = Array.isArray(data) ? data : [];
 	const limit = safeLimit(params.limit, 200, 1000);
 	return {
@@ -103,10 +103,10 @@ async function readRepoFile(params: { repo: string; repoType: RepoType; path: st
 	const fileName = cleanPath.split("/").pop() ?? "";
 	const dot = fileName.lastIndexOf(".");
 	if (dot >= 0 && BLOCKED_FILE_EXTENSIONS.has(fileName.slice(dot).toLowerCase())) {
-		throw new Error(`Refusing to read likely large or binary Hugging Face file: ${cleanPath}`);
+		throw new Error(`Leitura bloqueada porque o arquivo do Hugging Face parece grande ou binário: ${cleanPath}`);
 	}
 	const url = `${HF_BASE}/${RESOLVE_PREFIX[params.repoType]}${encoded}/resolve/${revision}/${cleanPath.split("/").map(encodeURIComponent).join("/")}`;
-	const response = await fetchWithTimeoutAndRetry(url, "Hugging Face file read failed");
+	const response = await fetchWithTimeoutAndRetry(url, "Falha ao ler o arquivo do Hugging Face");
 	const text = await response.text();
 	const maxChars = safeLimit(params.maxChars, 20_000, 60_000);
 	return {
@@ -117,7 +117,7 @@ async function readRepoFile(params: { repo: string; repoType: RepoType; path: st
 		contentType: response.headers.get("content-type") ?? "",
 		sizeChars: text.length,
 		truncated: text.length > maxChars,
-		content: text.length <= maxChars ? text : `${text.slice(0, maxChars)}\n\n[truncated: ${text.length - maxChars} chars omitted]`,
+		content: text.length <= maxChars ? text : `${text.slice(0, maxChars)}\n\n[texto truncado, ${text.length - maxChars} caracteres omitidos]`,
 		url,
 	};
 }
@@ -126,48 +126,48 @@ const toolReply = (result: unknown) => ({ content: [{ type: "text" as const, tex
 
 export function registerHuggingFaceTools(pi: ExtensionAPI): void {
 	const repoTypeSchema = Type.Optional(
-		Type.Union([Type.Literal("model"), Type.Literal("dataset"), Type.Literal("space")], { description: "Hub repository type. Defaults to dataset." }),
+		Type.Union([Type.Literal("model"), Type.Literal("dataset"), Type.Literal("space")], { description: "Tipo de repositório no Hub. O padrão é dataset." }),
 	);
 	pi.registerTool({
 		name: "hf_dataset_info",
-		label: "HF Dataset Info",
-		description: "Inspect Hugging Face dataset metadata, tags, card data, dataset_info features, splits, and sibling files. Uses HF_TOKEN or HUGGINGFACE_HUB_TOKEN when set.",
-		promptSnippet: "Inspect Hugging Face dataset metadata, features, splits, tags, access status, and sibling files.",
+		label: "Informações sobre o conjunto de dados do Hugging Face",
+		description: "Consulta metadados, etiquetas, ficha do conjunto de dados, atributos de dataset_info, partições e outros arquivos do Hugging Face. Usa HF_TOKEN ou HUGGINGFACE_HUB_TOKEN quando configurado.",
+		promptSnippet: "Consulta metadados do conjunto de dados do Hugging Face, atributos, partições, etiquetas, condições de acesso e outros arquivos.",
 		promptGuidelines: [
-			"Use hf_dataset_info before calling a Hugging Face dataset usable in an ML recipe or replication plan.",
-			"Treat hf_dataset_info feature and split details as evidence; if they are missing, mark schema or availability as unverified.",
+			"Use hf_dataset_info antes de afirmar que um conjunto de dados do Hugging Face é adequado para uma receita de aprendizado de máquina ou um plano de replicação.",
+			"Use os dados sobre atributos e partições de hf_dataset_info como evidência. Se faltarem, indique que o esquema ou a disponibilidade ainda precisa de verificação.",
 		],
-		parameters: Type.Object({ dataset: Type.String({ description: "Dataset repo id, for example HuggingFaceH4/ultrachat_200k." }) }),
+		parameters: Type.Object({ dataset: Type.String({ description: "ID do repositório do conjunto de dados, por exemplo HuggingFaceH4/ultrachat_200k." }) }),
 		execute: async (_id, params) => toolReply(await datasetInfo(params.dataset)),
 	});
 	pi.registerTool({
 		name: "hf_repo_files",
-		label: "HF Repo Files",
-		description: "List files in a Hugging Face model, dataset, or Space repo. Use this before reading files so large artifacts can be avoided.",
-		promptSnippet: "List files in a Hugging Face model, dataset, or Space repository before reading specific small files.",
-		promptGuidelines: ["Use hf_repo_files before hf_repo_read_file so large model weights, archives, and dataset shards can be avoided."],
+		label: "Arquivos do repositório no Hugging Face",
+		description: "Lista os arquivos de um repositório de modelo, conjunto de dados ou Space no Hugging Face. Consulte a lista antes da leitura para evitar arquivos grandes.",
+		promptSnippet: "Lista os arquivos de um repositório de modelo, conjunto de dados ou Space no Hugging Face antes da leitura de arquivos pequenos específicos.",
+		promptGuidelines: ["Use hf_repo_files antes de hf_repo_read_file para evitar arquivos grandes de pesos de modelos, arquivos compactados e fragmentos de conjuntos de dados."],
 		parameters: Type.Object({
-			repo: Type.String({ description: "Hub repo id, for example HuggingFaceH4/ultrachat_200k or openai-community/gpt2." }),
+			repo: Type.String({ description: "ID do repositório no Hub, por exemplo HuggingFaceH4/ultrachat_200k ou openai-community/gpt2." }),
 			repoType: repoTypeSchema,
-			revision: Type.Optional(Type.String({ description: "Git revision, branch, tag, or commit. Defaults to main." })),
-			path: Type.Optional(Type.String({ description: "Optional subdirectory path." })),
-			recursive: Type.Optional(Type.Boolean({ description: "Whether to list recursively. Defaults to false." })),
-			limit: Type.Optional(Type.Number({ description: "Maximum file entries to return. Defaults to 200, max 1000." })),
+			revision: Type.Optional(Type.String({ description: "Revisão, branch, tag ou commit do Git. O padrão é main." })),
+			path: Type.Optional(Type.String({ description: "Caminho opcional do subdiretório." })),
+			recursive: Type.Optional(Type.Boolean({ description: "Define se a listagem é recursiva. O padrão é false." })),
+			limit: Type.Optional(Type.Number({ description: "Número máximo de arquivos a listar. O padrão é 200 e o limite é 1.000." })),
 		}),
 		execute: async (_id, params) => toolReply(await repoFiles({ ...params, repoType: (params.repoType ?? "dataset") as RepoType })),
 	});
 	pi.registerTool({
 		name: "hf_repo_read_file",
-		label: "HF Read File",
-		description: "Read a small text file from a Hugging Face model, dataset, or Space repo. Use for README, configs, dataset cards, examples, and scripts; avoid large data or weight files.",
-		promptSnippet: "Read small text files from Hugging Face repos, such as README.md, configs, examples, and scripts.",
-		promptGuidelines: ["Use hf_repo_read_file only for small text files from Hugging Face repos; do not use it for weights, archives, or dataset shards."],
+		label: "Ler arquivo do Hugging Face",
+		description: "Lê um arquivo de texto pequeno de um repositório de modelo, conjunto de dados ou Space no Hugging Face. Use para README, configurações, fichas de conjuntos de dados, exemplos e scripts. Evite arquivos grandes de dados ou pesos.",
+		promptSnippet: "Lê arquivos de texto pequenos de repositórios do Hugging Face, como README.md, configurações, exemplos e scripts.",
+		promptGuidelines: ["Use hf_repo_read_file apenas para arquivos de texto pequenos de repositórios do Hugging Face. Evite pesos, arquivos compactados e fragmentos de conjuntos de dados."],
 		parameters: Type.Object({
-			repo: Type.String({ description: "Hub repo id, for example HuggingFaceH4/ultrachat_200k or openai-community/gpt2." }),
+			repo: Type.String({ description: "ID do repositório no Hub, por exemplo HuggingFaceH4/ultrachat_200k ou openai-community/gpt2." }),
 			repoType: repoTypeSchema,
-			path: Type.String({ description: "File path inside the repo, for example README.md or config.json." }),
-			revision: Type.Optional(Type.String({ description: "Git revision, branch, tag, or commit. Defaults to main." })),
-			maxChars: Type.Optional(Type.Number({ description: "Maximum characters to return. Defaults to 20000, max 60000." })),
+			path: Type.String({ description: "Caminho do arquivo no repositório, por exemplo README.md ou config.json." }),
+			revision: Type.Optional(Type.String({ description: "Revisão, branch, tag ou commit do Git. O padrão é main." })),
+			maxChars: Type.Optional(Type.Number({ description: "Número máximo de caracteres a retornar. O padrão é 20.000 e o limite é 60.000." })),
 		}),
 		execute: async (_id, params) => toolReply(await readRepoFile({ ...params, repoType: (params.repoType ?? "dataset") as RepoType })),
 	});

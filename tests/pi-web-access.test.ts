@@ -130,9 +130,9 @@ test("formatPiWebAccessDoctorLines reports Pi-managed web access", () => {
 		}, "/tmp/pi-web-search.json"),
 	);
 
-	assert.equal(lines[0], "web access: pi-web-access");
-	assert.ok(lines.some((line) => line.includes("search workflow: none")));
-	assert.ok(lines.some((line) => line.includes("gemini browser fallback: disabled")));
+	assert.equal(lines[0], "Acesso à web: pi-web-access");
+	assert.ok(lines.some((line) => line.includes("Fluxo de busca: nenhum")));
+	assert.ok(lines.some((line) => line.includes("Uso do Gemini no navegador como alternativa: desativado")));
 	assert.ok(lines.some((line) => line.includes("/tmp/pi-web-search.json")));
 });
 
@@ -161,11 +161,11 @@ test("formatPiWebAccessDoctorLines marks missing config path and includes a setu
 		getPiWebAccessStatus(loadPiWebAccessConfig(configPath), configPath),
 	);
 
-	const configLine = lines.find((line) => line.includes("config path:"));
+	const configLine = lines.find((line) => line.includes("Arquivo de configuração:"));
 	assert.ok(configLine, "expected a config path line");
-	assert.ok(configLine!.includes("(not created yet)"), `expected '(not created yet)' marker, got: ${configLine}`);
+	assert.ok(configLine!.includes("(ainda não criado)"), `expected '(ainda não criado)' marker, got: ${configLine}`);
 	assert.ok(
-		lines.some((line) => line.includes("hint:") && line.includes("feynman search set")),
+		lines.some((line) => line.includes("Dica:") && line.includes("feynman search set")),
 		"expected a hint line pointing to `feynman search set`",
 	);
 });
@@ -179,10 +179,10 @@ test("formatPiWebAccessDoctorLines omits marker and hint when config exists", ()
 		getPiWebAccessStatus(loadPiWebAccessConfig(configPath), configPath),
 	);
 
-	const configLine = lines.find((line) => line.includes("config path:"));
+	const configLine = lines.find((line) => line.includes("Arquivo de configuração:"));
 	assert.ok(configLine, "expected a config path line");
-	assert.ok(!configLine!.includes("(not created yet)"), `did not expect '(not created yet)' marker: ${configLine}`);
-	assert.ok(!lines.some((line) => line.includes("hint:")), "did not expect a hint line when config exists");
+	assert.ok(!configLine!.includes("(ainda não criado)"), `did not expect '(ainda não criado)' marker: ${configLine}`);
+	assert.ok(!lines.some((line) => line.includes("Dica:")), "did not expect a hint line when config exists");
 });
 
 test("feynman search set accepts every search provider pi-web-access has", async () => {

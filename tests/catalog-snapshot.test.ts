@@ -25,8 +25,8 @@ test("buildModelStatusSnapshotFromRecords emits guidance when no models are avai
 	assert.equal(snapshot.currentValid, false);
 	assert.equal(snapshot.current, undefined);
 	assert.equal(snapshot.recommended, undefined);
-	assert.ok(snapshot.guidance.some((line) => line.includes("No authenticated Pi models")));
-	assert.ok(snapshot.guidance.some((line) => line.includes("feynman model login <provider>")));
+	assert.ok(snapshot.guidance.some((line) => line.includes("Nenhum modelo autenticado do Pi")));
+	assert.ok(snapshot.guidance.some((line) => line.includes("feynman model login <provedor>")));
 	assert.ok(snapshot.guidance.some((line) => line.includes("feynman model list")));
 	assert.ok(snapshot.guidance.every((line) => !line.includes("feynman setup model")));
 });
@@ -40,8 +40,8 @@ test("buildModelStatusSnapshotFromRecords emits guidance when no default model i
 
 	assert.equal(snapshot.currentValid, false);
 	assert.equal(snapshot.current, undefined);
-	assert.ok(snapshot.guidance.some((line) => line.includes("No default research model")));
-	assert.ok(snapshot.guidance.some((line) => line.includes("feynman model set <provider/model>")));
+	assert.ok(snapshot.guidance.some((line) => line.includes("Nenhum modelo padrão de pesquisa")));
+	assert.ok(snapshot.guidance.some((line) => line.includes("feynman model set <provedor/modelo>")));
 	assert.ok(snapshot.guidance.some((line) => line.includes("feynman model list")));
 	assert.ok(snapshot.guidance.every((line) => !line.includes("feynman setup model")));
 });
@@ -54,7 +54,7 @@ test("buildModelStatusSnapshotFromRecords does not suggest setup model for Pro-o
 	);
 
 	assert.equal(snapshot.currentValid, false);
-	assert.ok(snapshot.guidance.some((line) => line.includes("Pro-class models are disabled")));
+	assert.ok(snapshot.guidance.some((line) => line.includes("modelos premium da linha Pro estão desativados")));
 	assert.ok(snapshot.guidance.some((line) => line.includes("feynman model list")));
 	assert.ok(snapshot.guidance.every((line) => !line.includes("feynman setup model")));
 });
@@ -236,7 +236,7 @@ test("buildModelStatusSnapshotFromRecords prefers the newest OpenRouter OpenAI G
 	assert.equal(snapshot.availableModels[1], "openrouter/openai/gpt-5.4");
 	assert.equal(snapshot.availableModels[2], "openrouter/openai/gpt-5.3-codex");
 	assert.equal(snapshot.recommended, "openrouter/openai/gpt-5.5");
-	assert.match(snapshot.recommendationReason ?? "", /newest OpenRouter OpenAI GPT fallback/);
+	assert.match(snapshot.recommendationReason ?? "", /GPT mais recente do OpenRouter/);
 });
 
 test("buildModelStatusSnapshotFromRecords prefers the OpenCode Go default lineup", () => {

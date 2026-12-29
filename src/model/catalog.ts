@@ -37,36 +37,36 @@ const exactModel = (spec: string, reason: string): ResearchModelPreference => ({
 const familyModel = (provider: string, pattern: RegExp, reason: string): ResearchModelPreference => ({ matches: (m) => m.provider === provider && pattern.test(m.id), reason });
 
 const RESEARCH_MODEL_PREFERENCES: ResearchModelPreference[] = [
-	familyModel("anthropic", /^claude-opus-\d+(?:-\d+)*$/i, "newest authenticated Claude Opus model for source-heavy research work"),
-	familyModel("anthropic", /^claude-sonnet-\d+(?:-\d+)*$/i, "newest authenticated Claude Sonnet model for iterative research work"),
-	familyModel("openai", /^gpt-\d+(?:\.\d+)*(?:-.+)?$/i, "newest authenticated OpenAI GPT model for research synthesis"),
-	familyModel("openai-codex", /^gpt-\d+(?:\.\d+)*(?:-.+)?$/i, "newest authenticated GPT model exposed through OpenAI Codex"),
-	familyModel("opencode", /^claude-opus-\d+(?:-\d+)*$/i, "newest OpenCode Zen Claude Opus model for source-heavy research work"),
-	familyModel("opencode", /^claude-sonnet-\d+(?:-\d+)*$/i, "newest OpenCode Zen Claude Sonnet model for iterative research work"),
-	familyModel("opencode", /^gpt-\d+(?:\.\d+)*(?:-.+)?$/i, "newest OpenCode Zen GPT fallback when direct OpenAI access is unavailable"),
-	familyModel("radius", /^claude-opus-\d+(?:-\d+)*$/i, "newest Radius Claude Opus model for source-heavy research work"),
-	familyModel("radius", /^claude-sonnet-\d+(?:-\d+)*$/i, "newest Radius Claude Sonnet model for iterative research work"),
-	familyModel("radius", /^gpt-\d+(?:\.\d+)*(?:-.+)?$/i, "newest Radius GPT fallback when direct OpenAI access is unavailable"),
-	familyModel("github-copilot", /^claude-opus-\d+(?:[.-]\d+)*$/i, "newest Claude Opus model available through GitHub Copilot"),
-	familyModel("github-copilot", /^claude-sonnet-\d+(?:[.-]\d+)*$/i, "newest Claude Sonnet model available through GitHub Copilot"),
-	familyModel("github-copilot", /^gpt-\d+(?:\.\d+)*(?:-.+)?$/i, "newest GPT model available through GitHub Copilot"),
-	exactModel("opencode/kimi-k2.7-code", "good OpenCode Zen fallback for coding and research work"),
-	exactModel("opencode/minimax-m2.7", "good OpenCode Zen fallback for source-heavy research work"),
-	exactModel("opencode-go/kimi-k3", "recommended OpenCode Go model for coding and research work"),
-	exactModel("opencode-go/kimi-k2.7-code", "recommended OpenCode Go model for coding and research work"),
-	exactModel("opencode-go/minimax-m4", "good OpenCode Go fallback for source-heavy research work"),
-	exactModel("opencode-go/minimax-m3", "good OpenCode Go fallback for source-heavy research work"),
-	exactModel("opencode-go/qwen3.7-max", "good OpenCode Go fallback for source-heavy research work"),
-	exactModel("opencode-go/glm-5.1", "good OpenCode Go fallback for GLM-backed research work"),
-	exactModel("opencode-go/minimax-m2.7", "good OpenCode Go fallback for MiniMax-backed research work"),
-	familyModel("openrouter", /^openai\/gpt-\d+(?:\.\d+)*(?:-.+)?$/i, "newest OpenRouter OpenAI GPT fallback when direct OpenAI access is unavailable"),
-	exactModel("minimax/MiniMax-M4", "MiniMax flagship for research synthesis"),
-	exactModel("minimax-cn/MiniMax-M4", "MiniMax flagship for research synthesis"),
-	exactModel("minimax/MiniMax-M3", "good fallback when MiniMax is the available research model"),
-	exactModel("minimax/MiniMax-M3.1-Flash", "fast MiniMax fallback when MiniMax is the available research model"),
-	exactModel("minimax/MiniMax-M2.7", "good fallback when MiniMax is the available research model"),
-	exactModel("minimax/MiniMax-M2.7-highspeed", "good fallback when MiniMax is the available research model"),
-	exactModel("kimi-coding/kimi-for-coding", "Kimi Coding Plan stable ID, auto-maps to the latest backend model"),
+	familyModel("anthropic", /^claude-opus-\d+(?:-\d+)*$/i, "Claude Opus mais recente com autenticação para pesquisas com muitas fontes"),
+	familyModel("anthropic", /^claude-sonnet-\d+(?:-\d+)*$/i, "Claude Sonnet mais recente com autenticação para pesquisas iterativas"),
+	familyModel("openai", /^gpt-\d+(?:\.\d+)*(?:-.+)?$/i, "GPT da OpenAI mais recente com autenticação para síntese de pesquisas"),
+	familyModel("openai-codex", /^gpt-\d+(?:\.\d+)*(?:-.+)?$/i, "GPT mais recente com autenticação pelo OpenAI Codex"),
+	familyModel("opencode", /^claude-opus-\d+(?:-\d+)*$/i, "Claude Opus mais recente do OpenCode Zen para pesquisas com muitas fontes"),
+	familyModel("opencode", /^claude-sonnet-\d+(?:-\d+)*$/i, "Claude Sonnet mais recente do OpenCode Zen para pesquisas iterativas"),
+	familyModel("opencode", /^gpt-\d+(?:\.\d+)*(?:-.+)?$/i, "GPT mais recente do OpenCode Zen para quando não há acesso direto à OpenAI"),
+	familyModel("radius", /^claude-opus-\d+(?:-\d+)*$/i, "Claude Opus mais recente do Radius para pesquisas com muitas fontes"),
+	familyModel("radius", /^claude-sonnet-\d+(?:-\d+)*$/i, "Claude Sonnet mais recente do Radius para pesquisas iterativas"),
+	familyModel("radius", /^gpt-\d+(?:\.\d+)*(?:-.+)?$/i, "GPT mais recente do Radius para quando não há acesso direto à OpenAI"),
+	familyModel("github-copilot", /^claude-opus-\d+(?:[.-]\d+)*$/i, "Claude Opus mais recente disponível no GitHub Copilot"),
+	familyModel("github-copilot", /^claude-sonnet-\d+(?:[.-]\d+)*$/i, "Claude Sonnet mais recente disponível no GitHub Copilot"),
+	familyModel("github-copilot", /^gpt-\d+(?:\.\d+)*(?:-.+)?$/i, "GPT mais recente disponível no GitHub Copilot"),
+	exactModel("opencode/kimi-k2.7-code", "boa alternativa do OpenCode Zen para programação e pesquisa"),
+	exactModel("opencode/minimax-m2.7", "boa alternativa do OpenCode Zen para pesquisas com muitas fontes"),
+	exactModel("opencode-go/kimi-k3", "modelo recomendado do OpenCode Go para programação e pesquisa"),
+	exactModel("opencode-go/kimi-k2.7-code", "modelo recomendado do OpenCode Go para programação e pesquisa"),
+	exactModel("opencode-go/minimax-m4", "boa alternativa do OpenCode Go para pesquisas com muitas fontes"),
+	exactModel("opencode-go/minimax-m3", "boa alternativa do OpenCode Go para pesquisas com muitas fontes"),
+	exactModel("opencode-go/qwen3.7-max", "boa alternativa do OpenCode Go para pesquisas com muitas fontes"),
+	exactModel("opencode-go/glm-5.1", "boa alternativa do OpenCode Go para pesquisas com GLM"),
+	exactModel("opencode-go/minimax-m2.7", "boa alternativa do OpenCode Go para pesquisas com MiniMax"),
+	familyModel("openrouter", /^openai\/gpt-\d+(?:\.\d+)*(?:-.+)?$/i, "GPT mais recente do OpenRouter para quando não há acesso direto à OpenAI"),
+	exactModel("minimax/MiniMax-M4", "modelo principal do MiniMax para síntese de pesquisas"),
+	exactModel("minimax-cn/MiniMax-M4", "modelo principal do MiniMax para síntese de pesquisas"),
+	exactModel("minimax/MiniMax-M3", "boa alternativa para pesquisas quando o modelo disponível é o MiniMax"),
+	exactModel("minimax/MiniMax-M3.1-Flash", "alternativa rápida para pesquisas com o MiniMax"),
+	exactModel("minimax/MiniMax-M2.7", "boa alternativa para pesquisas quando o modelo disponível é o MiniMax"),
+	exactModel("minimax/MiniMax-M2.7-highspeed", "boa alternativa para pesquisas quando o modelo disponível é o MiniMax"),
+	exactModel("kimi-coding/kimi-for-coding", "ID estável do Kimi Coding Plan, vinculado automaticamente ao modelo mais recente"),
 ];
 
 export function isProClassModelSpec(spec: string | undefined): boolean {
@@ -91,7 +91,7 @@ function currentFamilyPreference(model: ModelRecord): CurrentFamilyPreference | 
 			family: `${model.provider}/claude-${family}`,
 			version: dated && base.length === 1 ? [base[0]!, 0] : base,
 			qualityRank: dated ? 1 : 0,
-			reason: family === "opus" ? "newest authenticated Claude Opus model for source-heavy research work" : "newest authenticated Claude Sonnet model for iterative research work",
+			reason: family === "opus" ? "Claude Opus mais recente com autenticação para pesquisas com muitas fontes" : "Claude Sonnet mais recente com autenticação para pesquisas iterativas",
 		};
 	}
 	const gpt = /^(?:openai\/)?gpt-(\d+(?:\.\d+)*)(?:-(.+))?$/i.exec(model.id);
@@ -101,7 +101,7 @@ function currentFamilyPreference(model: ModelRecord): CurrentFamilyPreference | 
 			family: model.provider === "openrouter" ? "openrouter/openai-gpt" : `${model.provider}/gpt`,
 			version: gpt[1]!.split(".").map(Number),
 			qualityRank: suffix ? (GPT_SUFFIX_RANK[suffix] ?? 5) : 1,
-			reason: model.provider === "openrouter" ? "newest OpenRouter OpenAI GPT fallback when direct OpenAI access is unavailable" : model.provider === "openai" ? "newest authenticated OpenAI GPT model for research synthesis" : "newest authenticated GPT model exposed through this provider",
+			reason: model.provider === "openrouter" ? "GPT mais recente do OpenRouter para quando não há acesso direto à OpenAI" : model.provider === "openai" ? "GPT da OpenAI mais recente com autenticação para síntese de pesquisas" : "GPT mais recente com autenticação por este provedor",
 		};
 	}
 	const isGeminiProvider = model.provider === "google" || model.provider === "google-ai-ultra" || model.provider === "opencode" || model.provider === "radius";
@@ -110,7 +110,7 @@ function currentFamilyPreference(model: ModelRecord): CurrentFamilyPreference | 
 			family: `${model.provider}/gemini`,
 			version: [4, 1],
 			qualityRank: 4,
-			reason: "newest authenticated non-Pro Gemini model for broad research work",
+			reason: "Gemini mais recente com autenticação fora da linha Pro para pesquisas em geral",
 		};
 	}
 	const gemini = /^gemini-(\d+(?:\.\d+)*)(?:-(.+))?$/i.exec(model.id);
@@ -120,7 +120,7 @@ function currentFamilyPreference(model: ModelRecord): CurrentFamilyPreference | 
 			family: `${model.provider}/gemini`,
 			version: gemini[1]!.split(".").map(Number),
 			qualityRank: s?.includes("pro") ? 99 : s?.includes("flash-lite") ? 6 : s?.includes("flash") ? 5 : s?.includes("lite") ? 7 : 4,
-			reason: "newest authenticated non-Pro Gemini model for broad research work",
+			reason: "Gemini mais recente com autenticação fora da linha Pro para pesquisas em geral",
 		};
 	}
 	return undefined;
@@ -148,7 +148,7 @@ export const choosePreferredModelRecord = <T extends ModelRecord>(available: T[]
 	available.filter((m) => !isPremiumModel(m)).slice().sort(compareByResearchPreference)[0];
 
 const recommendationFor = (preferred: ModelRecord | undefined) =>
-	preferred ? { spec: modelSpec(preferred), reason: RESEARCH_MODEL_PREFERENCES.find((e) => e.matches(preferred))?.reason ?? currentFamilyPreference(preferred)?.reason ?? "best currently authenticated fallback for research work" } : undefined;
+	preferred ? { spec: modelSpec(preferred), reason: RESEARCH_MODEL_PREFERENCES.find((e) => e.matches(preferred))?.reason ?? currentFamilyPreference(preferred)?.reason ?? "melhor alternativa entre os modelos autenticados para pesquisa" } : undefined;
 
 export const getAuthenticatedModelRecords = async (authPath: string): Promise<ModelRecord[]> =>
 	(await (await createModelRuntime(authPath)).getAvailable()).map(({ provider, id, name }) => ({ provider, id, name }));
@@ -179,17 +179,17 @@ export function buildModelStatusSnapshotFromRecords(supported: ModelRecord[], av
 	const guidance: string[] = [];
 	if (nonProAvailable.length === 0) {
 		guidance.push(...(available.length > 0
-			? ["No approved authenticated Pi models are available. Premium Pro-class models are disabled in Feynman.", "Configure an approved research model, then rerun `feynman model list`."]
-			: ["No authenticated Pi models are available yet.", "Run `feynman model login <provider>` (OAuth) or configure an API key (env var, auth.json, or models.json for custom providers).", "After auth is in place, rerun `feynman model list`."]));
+			? ["Nenhum modelo autenticado do Pi está aprovado para uso. Os modelos premium da linha Pro estão desativados no Feynman.", "Configure um modelo de pesquisa aprovado e execute `feynman model list` novamente."]
+			: ["Nenhum modelo autenticado do Pi disponível até agora.", "Execute `feynman model login <provedor>` (OAuth) ou configure uma chave de API em uma variável de ambiente, em auth.json ou, para provedores personalizados, em models.json.", "Após a autenticação, execute `feynman model list` novamente."]));
 	} else if (!current) {
 		guidance.push(
-			recommended ? `No default research model is set. Recommended: ${recommended.spec}.` : "No default research model is set, and no approved research model is available for automatic selection.",
-			"Run `feynman model set <provider/model>` after choosing from `feynman model list`.",
+			recommended ? `Nenhum modelo padrão de pesquisa definido. Recomendação: ${recommended.spec}.` : "Nenhum modelo padrão de pesquisa definido. Não há modelos aprovados disponíveis para seleção automática.",
+			"Escolha um modelo em `feynman model list` e execute `feynman model set <provedor/modelo>`.",
 		);
 	} else if (!currentValid) {
 		guidance.push(
-			`Configured default model is unavailable: ${current}.`,
-			recommended ? `Switch to the current research recommendation: ${recommended.spec}.` : "Configure an approved research model before using automatic model selection.",
+			`Modelo padrão configurado indisponível: ${current}.`,
+			recommended ? `Mude para o modelo de pesquisa recomendado: ${recommended.spec}.` : "Configure um modelo de pesquisa aprovado antes de usar a seleção automática.",
 		);
 	}
 

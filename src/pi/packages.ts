@@ -8,11 +8,11 @@ type OptionalPackagePreset = {
 
 export const OPTIONAL_PACKAGE_PRESETS = {
 	memory: {
-		description: "Research-session preference and correction memory.",
+		description: "Guarda preferências e correções das sessões de pesquisa.",
 		source: "npm:@samfp/pi-memory",
 	},
 	hindsight: {
-		description: "Hindsight-backed research continuity memory.",
+		description: "Usa o Hindsight para retomar pesquisas anteriores.",
 		source: "npm:@luxusai/pi-hindsight",
 	},
 } satisfies Record<string, OptionalPackagePreset>;

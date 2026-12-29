@@ -30,14 +30,14 @@ test("isNewerVersion rejects non-release version strings", () => {
 
 test("getFeynmanUpgradeLines points npm installs at npm", () => {
 	const lines = getFeynmanUpgradeLines("0.2.59", "0.2.58", { standaloneBundle: false, platform: "win32" });
-	assert.equal(lines[0], "A newer Feynman is available: 0.2.59 (installed 0.2.58).");
-	assert.equal(lines[1], "Update the CLI itself with: npm install -g @companion-ai/feynman");
+	assert.equal(lines[0], "Nova versão do Feynman disponível: 0.2.59 (versão instalada: 0.2.58).");
+	assert.equal(lines[1], "Para atualizar o Feynman, execute npm install -g @companion-ai/feynman");
 });
 
 test("getFeynmanUpgradeLines points standalone bundles at the installer", () => {
 	const windowsLines = getFeynmanUpgradeLines("0.2.59", "0.2.58", { standaloneBundle: true, platform: "win32" });
-	assert.equal(windowsLines[1], "Update the CLI itself with: irm https://feynman.is/install.ps1 | iex");
+	assert.equal(windowsLines[1], "Para atualizar o Feynman, execute irm https://feynman.is/install.ps1 | iex");
 
 	const unixLines = getFeynmanUpgradeLines("0.2.59", "0.2.58", { standaloneBundle: true, platform: "darwin" });
-	assert.equal(unixLines[1], "Update the CLI itself with: curl -fsSL https://feynman.is/install | bash");
+	assert.equal(unixLines[1], "Para atualizar o Feynman, execute curl -fsSL https://feynman.is/install | bash");
 });

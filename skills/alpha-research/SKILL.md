@@ -1,6 +1,6 @@
 ---
 name: alpha-research
-description: Search, read, and query research papers via Feynman's alphaXiv-backed alpha tools. Use when the user asks about academic papers, wants to find research on a topic, needs to read a specific paper, ask questions about a paper, inspect a paper's code repository, or manage paper annotations.
+description: Busca, lê e consulta artigos pelo alphaXiv. Use para pesquisar um tema, esclarecer dúvidas sobre artigos, examinar o código associado ou gerenciar anotações.
 ---
 
 # Alpha Research CLI

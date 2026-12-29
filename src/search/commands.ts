@@ -11,22 +11,22 @@ import {
 } from "../pi/web-access.js";
 import { printInfo } from "../ui/terminal.js";
 
-export const searchSetUsage = (): string => `Usage: feynman search set <provider> [api-key]\nProviders: ${PI_WEB_SEARCH_PROVIDERS.join(", ")}`;
+export const searchSetUsage = (): string => `Uso: feynman search set <provedor> [chave-de-api]\nProvedores: ${PI_WEB_SEARCH_PROVIDERS.join(", ")}`;
 
 export function printSearchStatus(status = getPiWebAccessStatus()): void {
 	for (const line of [
-		"Managed by: pi-web-access",
-		`Search route: ${status.routeLabel}`,
-		`Request route: ${status.requestProvider}`,
-		`Search workflow: ${status.workflow}`,
-		`Saved API keys: ${status.configuredKeys.join(", ") || "none"}`,
-		`Gemini browser fallback: ${status.geminiBrowserEnabled ? "enabled" : "disabled"}`,
-		...(status.geminiBrowserEnabled && status.chromeProfile ? [`Gemini browser profile: ${status.chromeProfile}`] : []),
-		`Config path: ${status.configPath}${status.configExists ? "" : " (not created yet)"}`,
+		"Gerenciado por: pi-web-access",
+		`Rota de busca: ${status.routeLabel}`,
+		`Rota de requisições: ${status.requestProvider}`,
+		`Fluxo de busca: ${status.workflow === "none" ? "nenhum" : status.workflow}`,
+		`Chaves de API salvas: ${status.configuredKeys.join(", ") || "nenhuma"}`,
+		`Uso do Gemini no navegador como alternativa: ${status.geminiBrowserEnabled ? "ativado" : "desativado"}`,
+		...(status.geminiBrowserEnabled && status.chromeProfile ? [`Perfil do navegador para o Gemini: ${status.chromeProfile}`] : []),
+		`Arquivo de configuração: ${status.configPath}${status.configExists ? "" : " (ainda não criado)"}`,
 		...(!status.configExists ? [
-			"Not configured yet. Run one of:",
+			"A busca ainda não está configurada. Execute um destes comandos:",
 			"  feynman search set auto",
-			"  feynman search set <provider> <api-key>   (for example exa, brave, tavily, perplexity)",
+			"  feynman search set <provedor> <chave-de-api>   (por exemplo, exa, brave, tavily, perplexity)",
 		] : []),
 	]) printInfo(line);
 }
@@ -36,7 +36,7 @@ export function setSearchProvider(provider: string, apiKey?: string, configPath 
 	const isCustom = !isBuiltin && getCustomSearchProviderNames(loadPiWebAccessConfig(configPath)).includes(provider);
 	if (!isBuiltin && !isCustom) throw new Error(searchSetUsage());
 	const keyField = isBuiltin ? searchProviderKeyField(provider as PiWebSearchProvider) : undefined;
-	if (apiKey !== undefined && !keyField) throw new Error(`${provider} takes no API key. Usage: feynman search set ${provider}`);
+	if (apiKey !== undefined && !keyField) throw new Error(`${provider} não aceita chave de API. Uso: feynman search set ${provider}`);
 	const updates: Partial<Record<keyof PiWebAccessConfig, unknown>> = {
 		provider,
 		searchProvider: provider,
@@ -47,11 +47,11 @@ export function setSearchProvider(provider: string, apiKey?: string, configPath 
 	};
 	savePiWebAccessConfig(updates, configPath);
 	const status = getPiWebAccessStatus(loadPiWebAccessConfig(configPath), configPath);
-	console.log(`Web search provider set to ${status.routeLabel}.\nConfig path: ${status.configPath}`);
+	console.log(`Provedor de busca na web definido como ${status.routeLabel}.\nArquivo de configuração: ${status.configPath}`);
 }
 
 export function clearSearchConfig(): void {
 	savePiWebAccessConfig({ provider: undefined, searchProvider: undefined, route: undefined, workflow: "none", allowBrowserCookies: false });
 	const status = getPiWebAccessStatus();
-	console.log(`Web search provider reset to ${status.routeLabel}.\nConfig path: ${status.configPath}`);
+	console.log(`Provedor de busca na web redefinido como ${status.routeLabel}.\nArquivo de configuração: ${status.configPath}`);
 }

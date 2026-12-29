@@ -5,13 +5,13 @@ export type ApiKeyProviderInfo = {
 };
 
 export const MODEL_API_KEY_PROVIDERS: ApiKeyProviderInfo[] = [
-	{ id: "openai", label: "OpenAI Platform API", envVar: "OPENAI_API_KEY" },
-	{ id: "anthropic", label: "Anthropic API", envVar: "ANTHROPIC_API_KEY" },
-	{ id: "google", label: "Google Gemini API", envVar: "GEMINI_API_KEY" },
-	{ id: "lm-studio", label: "LM Studio (local OpenAI-compatible server)" },
-	{ id: "litellm", label: "LiteLLM Proxy (OpenAI-compatible gateway)" },
-	{ id: "__custom__", label: "Custom provider (local/self-hosted/proxy)" },
-	{ id: "amazon-bedrock", label: "Amazon Bedrock (AWS credential chain)" },
+	{ id: "openai", label: "API da plataforma OpenAI", envVar: "OPENAI_API_KEY" },
+	{ id: "anthropic", label: "API da Anthropic", envVar: "ANTHROPIC_API_KEY" },
+	{ id: "google", label: "API do Google Gemini", envVar: "GEMINI_API_KEY" },
+	{ id: "lm-studio", label: "LM Studio (servidor local compatível com a OpenAI)" },
+	{ id: "litellm", label: "LiteLLM Proxy (gateway compatível com a OpenAI)" },
+	{ id: "__custom__", label: "Provedor personalizado (local, hospedagem própria ou proxy)" },
+	{ id: "amazon-bedrock", label: "Amazon Bedrock (cadeia de credenciais da AWS)" },
 	{ id: "openrouter", label: "OpenRouter", envVar: "OPENROUTER_API_KEY" },
 	{ id: "zai", label: "Z.AI / GLM", envVar: "ZAI_API_KEY" },
 	{ id: "kimi-coding", label: "Kimi / Moonshot", envVar: "KIMI_API_KEY" },

@@ -37,11 +37,11 @@ function readSettingsForWrite(settingsPath: string): Record<string, unknown> {
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") return {};
 		throw new Error(
-			`Invalid Feynman settings at ${settingsPath}: ${error instanceof Error ? error.message : String(error)}. Fix the JSON or delete the file. The file was not changed.`,
+			`Configurações inválidas do Feynman em ${settingsPath}: ${error instanceof Error ? error.message : String(error)}. Corrija o JSON ou exclua o arquivo. O arquivo não foi alterado.`,
 		);
 	}
 	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-		throw new Error(`Invalid Feynman settings at ${settingsPath}: expected a JSON object. The file was not changed.`);
+		throw new Error(`Configurações inválidas do Feynman em ${settingsPath}: esperava-se um objeto JSON. O arquivo não foi alterado.`);
 	}
 	return parsed as Record<string, unknown>;
 }

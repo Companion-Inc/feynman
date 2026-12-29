@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-for (const [quietStartup, label] of [["header", "header only"], [true, "enabled"], [false, "disabled"]] as const) {
+for (const [quietStartup, label] of [["header", "apenas cabeçalho"], [true, "ativada"], [false, "desativada"]] as const) {
 	test(`doctor reports quietStartup ${quietStartup} as ${label}`, () => {
 		const home = mkdtempSync(join(tmpdir(), "feynman-doctor-"));
 		try {
@@ -24,7 +24,7 @@ for (const [quietStartup, label] of [["header", "header only"], [true, "enabled"
 			});
 			assert.equal(result.error, undefined);
 			assert.equal(result.status, 0, result.stderr);
-			assert.ok(result.stdout.split("\n").includes(`quiet startup: ${label}`), result.stdout);
+			assert.ok(result.stdout.split("\n").includes(`inicialização silenciosa: ${label}`), result.stdout);
 		} finally {
 			rmSync(home, { recursive: true, force: true });
 		}
@@ -56,7 +56,7 @@ test("doctor warns only about custom providers Pi has no credential for", () => 
 			env: { ...process.env, HOME: home, USERPROFILE: home, FEYNMAN_HOME: home, FEYNMAN_TELEMETRY: "off", PI_OFFLINE: "1" },
 		});
 		assert.equal(result.status, 0, result.stderr);
-		assert.ok(result.stdout.split("\n").includes("  warning: provider(s) missing apiKey: no-key"), result.stdout);
+		assert.ok(result.stdout.split("\n").includes("  aviso: provedores sem apiKey: no-key"), result.stdout);
 	} finally {
 		rmSync(home, { recursive: true, force: true });
 	}

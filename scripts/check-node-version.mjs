@@ -23,10 +23,10 @@ function isSupportedNodeVersion(version = process.versions.node) {
 function getUnsupportedNodeVersionLines(version = process.versions.node) {
 	const isWindows = process.platform === "win32";
 	return [
-		`feynman requires Node.js ${MIN_NODE_VERSION} or newer (detected ${version}).`,
+		`O Feynman requer Node.js ${MIN_NODE_VERSION} ou superior (versão detectada: ${version}).`,
 		isWindows
-			? "Install a supported Node.js release from https://nodejs.org, or use the standalone installer:"
-			: `Switch to a supported Node release with \`nvm install ${PREFERRED_NODE_MAJOR} && nvm use ${PREFERRED_NODE_MAJOR}\`, or use the standalone installer:`,
+			? "Instale uma versão compatível do Node.js em https://nodejs.org ou use o instalador independente:"
+			: `Mude para uma versão compatível do Node.js com \`nvm install ${PREFERRED_NODE_MAJOR} && nvm use ${PREFERRED_NODE_MAJOR}\` ou use o instalador independente:`,
 		isWindows
 			? "irm https://feynman.is/install.ps1 | iex"
 			: "curl -fsSL https://feynman.is/install | bash",

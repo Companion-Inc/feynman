@@ -61,9 +61,9 @@ test("first-run notice says what is sent and how to opt out, once per Feynman ho
 	delete process.env.FEYNMAN_TELEMETRY;
 	delete process.env.DO_NOT_TRACK;
 	try {
-		assert.match(TELEMETRY_NOTICE, /anonymous usage telemetry/);
-		assert.match(TELEMETRY_NOTICE, /stack trace, with your home folder shown as ~/);
-		assert.match(TELEMETRY_NOTICE, /never sends prompts, model output, paper content, or tool arguments/);
+		assert.match(TELEMETRY_NOTICE, /dados anônimos de uso/);
+		assert.match(TELEMETRY_NOTICE, /pilha de chamadas, com sua pasta pessoal representada por ~/);
+		assert.match(TELEMETRY_NOTICE, /nunca envia prompts, respostas do modelo, conteúdo de artigos ou argumentos de ferramentas/);
 		assert.match(TELEMETRY_NOTICE, /FEYNMAN_TELEMETRY=off/);
 
 		initializePostHogTelemetry({ home, posthogFetch: async () => new Response(null, { status: 204 }) });

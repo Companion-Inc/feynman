@@ -186,7 +186,7 @@ test("a PubMed 429 is retried once, and a second 429 is reported", async () => {
 	}) as typeof fetch;
 	await assert.rejects(
 		registerTools().get("feynman_science_database_search")!.execute("pm-429-twice", { source: "pubmed", query: "crispr" }),
-		/PubMed request failed: 429/,
+		/Falha na solicitação ao PubMed: 429/,
 	);
 	assert.equal(calls, 2);
 });

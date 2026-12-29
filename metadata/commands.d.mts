@@ -15,6 +15,7 @@ export type ExtensionCommandSpec = {
 };
 
 export type LivePackageCommandSpec = {
+	description: string;
 	name: string;
 	usage: string;
 };
@@ -25,6 +26,7 @@ export type LivePackageCommandGroup = {
 };
 
 export type LivePackageToolSpec = {
+	description: string;
 	name: string;
 };
 
@@ -51,6 +53,7 @@ export declare const cliCommandSections: CliCommandSection[];
 export declare const legacyFlags: CliCommand[];
 export declare const topLevelCommandNames: string[];
 
+export declare function getLivePackageToolSpec(name: string): LivePackageToolSpec | undefined;
 export declare function isPublicLivePackageToolName(name: string): boolean;
 export declare function formatSlashUsage(command: { name: string; args?: string }): string;
 export declare function formatCliWorkflowUsage(command: { name: string; args?: string }): string;

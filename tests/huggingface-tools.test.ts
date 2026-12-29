@@ -66,8 +66,8 @@ test("Hugging Face tools register read-only dataset, tree, and file readers", as
 	assert.equal(details.url, "https://huggingface.co/datasets/org/test-dataset");
 	assert.equal(requests[0]?.url, "https://huggingface.co/api/datasets/org/test-dataset");
 	assert.equal(requests[0]?.authorization, "Bearer hf_test");
-	assert.match(tools.get("hf_dataset_info")?.promptSnippet ?? "", /dataset metadata/);
-	assert.match(tools.get("hf_repo_files")?.promptGuidelines?.[0] ?? "", /before hf_repo_read_file/);
+	assert.match(tools.get("hf_dataset_info")?.promptSnippet ?? "", /metadados do conjunto de dados/);
+	assert.match(tools.get("hf_repo_files")?.promptGuidelines?.[0] ?? "", /antes de hf_repo_read_file/);
 });
 
 test("Hugging Face repo file tools encode repo paths, cap limits, and truncate file reads", async () => {
@@ -107,7 +107,7 @@ test("Hugging Face repo file tools encode repo paths, cap limits, and truncate f
 	assert.equal((fileDetails.files as unknown[]).length, 2);
 	assert.equal(requests[1], "https://huggingface.co/spaces/org/test-space/resolve/main/README.md");
 	assert.equal(readDetails.truncated, true);
-	assert.equal(readDetails.content, "abc\n\n[truncated: 3 chars omitted]");
+	assert.equal(readDetails.content, "abc\n\n[texto truncado, 3 caracteres omitidos]");
 });
 
 test("Hugging Face file reader refuses likely large or binary files before download", async () => {
@@ -124,7 +124,7 @@ test("Hugging Face file reader refuses likely large or binary files before downl
 			repoType: "model",
 			path: "model.safetensors",
 		}),
-		/Refusing to read likely large or binary Hugging Face file/,
+		/Leitura bloqueada porque o arquivo do Hugging Face parece grande ou binário/,
 	);
 	assert.deepEqual(requests, []);
 });

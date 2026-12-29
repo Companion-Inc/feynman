@@ -1,6 +1,6 @@
 ---
 name: eli5
-description: Explain research, papers, or technical ideas in plain English with minimal jargon, concrete analogies, and clear takeaways. Use when the user says "ELI5 this", asks for a simple explanation of a paper or research result, wants jargon removed, or asks what something technically dense actually means.
+description: Explica artigos, resultados de pesquisa e ideias técnicas em linguagem simples, com analogias concretas. Use para pedidos de explicações sem jargão ou no estilo ELI5.
 ---
 
 # ELI5
@@ -10,12 +10,12 @@ Use Feynman's alpha tools first when the user names a specific paper, arXiv id, 
 If the user gives only a topic, identify 1-3 representative papers and anchor the explanation around the clearest or most important one.
 
 Structure the answer with:
-- `One-Sentence Summary`
-- `Big Idea`
-- `How It Works`
-- `Why It Matters`
-- `What To Be Skeptical Of`
-- `If You Remember 3 Things`
+- `Resumo em uma frase`
+- `Ideia central`
+- `Como funciona`
+- `Por que isso importa`
+- `O que merece cautela`
+- `Três pontos para lembrar`
 
 Guidelines:
 - Use short sentences and concrete words.

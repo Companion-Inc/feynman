@@ -1,40 +1,38 @@
 ---
-description: Find ranked, implementable ML training recipes backed by papers, datasets, docs, and code.
-args: <task-or-paper>
+description: Classifica procedimentos de treinamento de modelos com base em artigos, dados, documentação e código.
+args: <tarefa-ou-artigo>
 section: Research Workflows
 topLevelCli: true
 ---
-Find implementable ML training recipes for: $@
+Encontre procedimentos de treinamento de modelos que possam ser implementados para $@
 
-Derive a short slug from the task (lowercase, hyphens, no filler words, ≤5 words). Use this slug for all files in this run.
+Crie um identificador curto para a tarefa (até cinco palavras em minúsculas, sem termos supérfluos, separadas por hífens). Use o mesmo identificador em todos os arquivos desta execução.
 
-## Required artifacts
+## Arquivos obrigatórios
 
 - `outputs/.plans/<slug>-recipe.md`
 - `outputs/.drafts/<slug>-recipe-research.md`
 - `outputs/<slug>-recipe.md`
 - `outputs/<slug>-recipe.provenance.md`
 
-## Workflow
+## Etapas
 
-1. **Plan** — Write `outputs/.plans/<slug>-recipe.md` with the target task, benchmark or desired behavior, candidate source types, feasibility constraints, and a task ledger. Continue automatically after writing the plan.
-2. **Research** — Use the `researcher` subagent when the task needs a broad paper/code sweep. For narrow tasks, gather evidence directly. The research must start from evidence of results, not from example scripts alone.
-3. **Recipe extraction** — For each promising approach, link the observed result to the exact recipe that produced it. A useful entry has: paper or report, benchmark/result, dataset, training method, key hyperparameters, compute assumptions, implementation code path, and current docs.
-4. **Dataset validation** — Check whether each dataset is available, what splits/columns it exposes, and whether the format matches the method. Use `hf_dataset_info` for Hugging Face datasets when available. If schema or availability was not directly checked, mark it `unverified`; do not imply it is usable.
-5. **Implementation grounding** — Find working code or official docs for the chosen training path. Use `hf_repo_files` and `hf_repo_read_file` for relevant Hugging Face Hub repos. Prefer current official docs and actively maintained repos. Record exact file paths, function names, class names, and command patterns when available.
-6. **Synthesis** — Write `outputs/.drafts/<slug>-recipe-research.md` first, then promote a concise final ranked brief to `outputs/<slug>-recipe.md`.
-7. **Verification** — For any recipe you rank first, verify the key source URLs and the dataset/code availability before final delivery. If a source, dataset, or code path cannot be checked, keep it in the brief only with an explicit `blocked` or `unverified` label.
-8. **Provenance** — Write `outputs/<slug>-recipe.provenance.md` with date, sources consulted, sources accepted/rejected, verification status, and artifact paths.
+1. **Plano** — Escreva em `outputs/.plans/<slug>-recipe.md` a tarefa, o teste ou comportamento desejado, os tipos de fontes, as restrições de viabilidade e o registro das tarefas. Prossiga automaticamente após escrever o plano.
+2. **Pesquisa** — Use o subagente `researcher` quando precisar consultar muitos artigos ou repositórios. Em tarefas específicas, colete as evidências diretamente. Comece pelas evidências de resultados. Scripts de exemplo por si só são insuficientes.
+3. **Extração** — Para cada abordagem promissora, vincule o resultado observado ao procedimento exato que o produziu. Inclua artigo ou relatório, teste e resultado, dados, método de treinamento, principais hiperparâmetros, requisitos computacionais, caminho do código e documentação atual.
+4. **Validação dos dados** — Confira a disponibilidade de cada conjunto, suas divisões e colunas e a compatibilidade do formato com o método. Use `hf_dataset_info` para dados do Hugging Face quando disponível. Se não verificou diretamente o esquema ou a disponibilidade, use `unverified` e evite sugerir que os dados podem ser usados.
+5. **Implementação** — Encontre código funcional ou documentação oficial para o treinamento escolhido. Use `hf_repo_files` e `hf_repo_read_file` em repositórios relevantes do Hugging Face Hub. Prefira documentação oficial atual e repositórios mantidos ativamente. Registre os caminhos exatos, nomes de funções e classes e formatos dos comandos quando disponíveis.
+6. **Síntese** — Escreva primeiro `outputs/.drafts/<slug>-recipe-research.md` e depois salve um relatório conciso com a classificação em `outputs/<slug>-recipe.md`.
+7. **Verificação** — Antes da entrega, verifique os links das fontes principais e a disponibilidade dos dados e do código do procedimento mais bem classificado. Só mantenha fontes, dados ou caminhos de código que não pôde conferir se estiverem marcados como `blocked` ou `unverified`.
+8. **Procedência** — Registre em `outputs/<slug>-recipe.provenance.md` a data, as fontes consultadas, aceitas e rejeitadas, o estado da verificação e os caminhos dos arquivos.
 
-## Required final shape
+## Estrutura obrigatória do relatório
 
-The final brief must include:
+- **Recomendação** — Qual procedimento testar primeiro e por quê.
+- **Classificação** — Uma linha da tabela por candidato, com fonte, resultado, dados, método, hiperparâmetros, recursos computacionais, código ou documentação e estado da verificação.
+- **Notas sobre os dados** — Esquema, divisão, tamanho e restrições de licença ou acesso, quando verificados.
+- **Plano de implementação** — Etapas mínimas para executar o procedimento mais bem classificado.
+- **Lacunas conhecidas** — Código ausente, dados inacessíveis, hiperparâmetros pouco claros ou testes incompatíveis.
+- **Fontes** — Links para todos os artigos, repositórios, conjuntos de dados e páginas de documentação usados.
 
-- **Recommendation:** the one recipe to try first and why.
-- **Ranked recipe table:** one row per candidate with paper/source, result, dataset, method, hyperparameters, compute, code/docs, and verification status.
-- **Dataset notes:** schema, split, size, license/access constraints when checked.
-- **Implementation plan:** minimal steps to run the top recipe.
-- **Known gaps:** missing code, inaccessible data, unclear hyperparameters, or benchmark mismatch.
-- **Sources:** URLs for every paper, repo, dataset, and doc page used.
-
-Do not claim a method is state of the art, replicated, or production-ready unless the underlying checks prove it. Use `verified`, `unverified`, `blocked`, and `inferred` precisely.
+Só declare que um método representa o estado da arte, foi reproduzido ou está pronto para produção quando as verificações comprovarem isso. Use `verified`, `unverified`, `blocked` e `inferred` com precisão.

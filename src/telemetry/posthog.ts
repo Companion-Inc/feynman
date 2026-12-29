@@ -13,9 +13,9 @@ export const DEFAULT_POSTHOG_PROJECT_ID = "623906";
 export const DEFAULT_POSTHOG_PROJECT_TOKEN = "phc_owCZbr7c4mchCuVN5JXA6uBByjbT2kFVXSbmpUyAgEva";
 export const TELEMETRY_REQUEST_BUDGET_MS = 1500;
 export const TELEMETRY_NOTICE = [
-	"Attention: Feynman collects anonymous usage telemetry: commands, workflows, tool names, models, token counts, and errors.",
-	"Errors include their message and stack trace, with your home folder shown as ~. It never sends prompts, model output, paper content, or tool arguments.",
-	"To opt out, set FEYNMAN_TELEMETRY=off. Learn more: https://www.feynman.is/docs/getting-started/configuration#telemetry",
+	"O Feynman coleta dados anônimos de uso, incluindo comandos, fluxos de pesquisa, nomes de ferramentas, modelos, contagens de tokens e erros.",
+	"Os erros incluem a mensagem e a pilha de chamadas, com sua pasta pessoal representada por ~. O Feynman nunca envia prompts, respostas do modelo, conteúdo de artigos ou argumentos de ferramentas.",
+	"Para desativar a telemetria, defina FEYNMAN_TELEMETRY=off. Saiba mais em https://www.feynman.is/docs/getting-started/configuration#telemetry",
 ].join("\n");
 
 const TELEMETRY_STATE_FILE = "telemetry.json";
@@ -54,7 +54,7 @@ export function createTelemetryCircuitBreakerFetch(fetchImpl: PostHogFetch, onTr
 				const budget = AbortSignal.timeout(budgetMs);
 				const res = await fetchImpl(url, { ...options, signal: options.signal ? AbortSignal.any([options.signal, budget]) : budget });
 				if (res.status >= 200 && res.status < 400) return res;
-				throw new Error(`PostHog transport returned HTTP ${res.status}`);
+				throw new Error(`O PostHog retornou HTTP ${res.status}`);
 			} catch (error) { open = true; onTransportFailure(error); }
 		}
 		return new Response(null, { status: 204 });
@@ -162,7 +162,7 @@ export function initializePostHogTelemetry(options: { appVersion?: string; home?
 				activeConfig = undefined;
 				if (process.env.FEYNMAN_DEBUG === "1" && !telemetryStartWarningPrinted) {
 					telemetryStartWarningPrinted = true;
-					process.stderr.write(`[feynman] Telemetry disabled for this session after a transport failure (${error instanceof Error ? error.message : "unknown error"}).\n`);
+					process.stderr.write(`[feynman] Telemetria desativada nesta sessão após uma falha de comunicação (${error instanceof Error ? error.message : "erro desconhecido"}).\n`);
 				}
 			},
 		),
@@ -170,7 +170,7 @@ export function initializePostHogTelemetry(options: { appVersion?: string; home?
 	posthogClient.on("error", () => {
 		if (process.env.FEYNMAN_DEBUG === "1" && !telemetryStartWarningPrinted) {
 			telemetryStartWarningPrinted = true;
-			process.stderr.write("[feynman] PostHog telemetry transport reported an error.\n");
+			process.stderr.write("[feynman] Falha na comunicação com o serviço de telemetria do PostHog.\n");
 		}
 	});
 	return activeConfig;

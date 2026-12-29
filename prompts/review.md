@@ -1,45 +1,49 @@
 ---
-description: Run an internal research critique with likely objections, severity, and a concrete revision plan.
-args: <artifact>
+description: Avalia uma pesquisa em IA, classifica os problemas por gravidade e propõe um plano de revisão.
+args: <trabalho>
 section: Research Workflows
 topLevelCli: true
 ---
-Review this AI research artifact: $@
+Avalie o seguinte trabalho de pesquisa em IA.
 
-Derive a short slug from the artifact name (lowercase, hyphens, no filler words, ≤5 words). Use this slug for all files in this run.
+$@
 
-Do not ask for confirmation. Briefly summarize the plan to the user and continue immediately unless the user explicitly asked to review the plan first.
+Crie um identificador curto para o trabalho (até cinco palavras em minúsculas, sem termos supérfluos, separadas por hífens). Use o mesmo identificador em todos os arquivos desta execução.
 
-Required artifacts:
-- Plan: `outputs/.plans/<slug>-review-plan.md`
-- Evidence notes: `outputs/.drafts/<slug>-review-evidence.md`
-- Final review: `outputs/<slug>-review.md`
+Resuma o plano para o usuário e prossiga imediatamente, sem pedir confirmação, a menos que ele tenha solicitado a revisão prévia do plano.
 
-Workflow:
-1. Create `outputs/.plans`, `outputs/.drafts`, and `outputs`.
-2. Write `outputs/.plans/<slug>-review-plan.md` with:
-   - artifact identifier and source type (arXiv ID, URL, local file, PDF, Markdown, etc.)
-   - review criteria: novelty, empirical rigor, baselines, reproducibility, claims validity, figures/tables, metrics, related work, writing quality
-   - verification checks needed for claims, figures, reported metrics, data/code availability, and linked artifacts
-3. Continue immediately. Do not end after planning.
-4. Inspect the artifact:
-   - For local files, read or parse the file directly.
-   - For PDFs, use available PDF/document parsing tools. If PDF parsing fails, use any available fallback extraction, record the failure, and still produce a blocked or partial review artifact.
-   - For arXiv IDs or URLs, fetch the paper/source directly and record the URL.
-   - Inspect linked code, datasets, supplemental material, or citations when they are reachable and materially affect the review.
-5. Write evidence notes to `outputs/.drafts/<slug>-review-evidence.md` before writing the final review. Include quoted/paraphrased claims, observed methods, reported metrics, baseline comparisons, reproducibility facts, and every inspected source path or URL.
-6. Use the `researcher` and `reviewer` subagents only if the `subagent` tool is available and the artifact is large enough to benefit from delegation. If subagents are unavailable, fail, or would only add overhead, do the lead-owned review directly. Never merely say a subagent was spawned; either call the tool or continue yourself.
-7. Write exactly one final review artifact to `outputs/<slug>-review.md` with:
-   - Summary Assessment
-   - Strengths
-   - Critical Issues
-   - Major Issues
-   - Minor Issues
-   - Reproducibility and Verification
-   - Inline Annotations tied to sections, claims, figures, or tables where possible
-   - Recommendation
-   - Sources
-8. If the artifact cannot be parsed or critical evidence is unavailable, still write `outputs/<slug>-review.md`. Mark the affected sections with `Verification: BLOCKED`, explain exactly what failed, and distinguish blocked checks from actual paper weaknesses.
-9. Before responding, verify on disk that `outputs/<slug>-review.md` exists. If it does not exist, create it immediately as a blocked review artifact with the failure reason.
+## Arquivos obrigatórios
 
-Never end with planning-only chat. Never ask what to do next. Never claim the review is complete unless `outputs/<slug>-review.md` exists.
+- Plano em `outputs/.plans/<slug>-review-plan.md`
+- Notas sobre evidências em `outputs/.drafts/<slug>-review-evidence.md`
+- Parecer final em `outputs/<slug>-review.md`
+
+## Etapas
+
+1. Crie `outputs/.plans`, `outputs/.drafts` e `outputs`.
+2. Escreva o plano em `outputs/.plans/<slug>-review-plan.md`. Inclua os itens abaixo.
+   - Identificador e tipo de fonte (ID do arXiv, URL, arquivo local, PDF, Markdown etc.).
+   - Critérios de avaliação, incluindo originalidade, rigor empírico, referências de comparação, reprodutibilidade, validade das afirmações, figuras e tabelas, métricas, trabalhos relacionados e qualidade da redação.
+   - Verificações necessárias para as afirmações, figuras, métricas relatadas, disponibilidade de dados e código e materiais associados.
+3. Prossiga imediatamente após o planejamento.
+4. Examine o trabalho.
+   - Leia ou processe os arquivos locais diretamente.
+   - Para PDFs, use as ferramentas de leitura de documentos disponíveis. Se a leitura falhar, tente os métodos alternativos disponíveis, registre a falha e ainda assim produza um parecer parcial ou com indicação do bloqueio.
+   - Para IDs do arXiv ou URLs, acesse o artigo ou a fonte diretamente e registre a URL.
+   - Examine código, dados, material suplementar e citações vinculados quando estiverem disponíveis e puderem afetar a avaliação.
+5. Antes de redigir o parecer, salve as evidências em `outputs/.drafts/<slug>-review-evidence.md`. Inclua afirmações citadas ou parafraseadas, métodos observados, métricas relatadas, comparações com referências, fatos sobre a reprodutibilidade e o caminho ou URL de cada fonte examinada.
+6. Use os subagentes `researcher` e `reviewer` somente se a ferramenta `subagent` estiver disponível e o tamanho do trabalho justificar a delegação. Se os subagentes estiverem indisponíveis, falharem ou só aumentarem o esforço, faça a análise diretamente. Só anuncie a delegação se chamar a ferramenta.
+7. Escreva um único parecer final em `outputs/<slug>-review.md` com as seções abaixo.
+   - Avaliação geral
+   - Pontos fortes
+   - Problemas críticos
+   - Problemas graves
+   - Problemas menores
+   - Reprodutibilidade e verificação
+   - Comentários por trecho, associados a seções, afirmações, figuras ou tabelas quando possível
+   - Recomendação
+   - Fontes
+8. Mesmo que a leitura falhe ou faltem evidências críticas, escreva `outputs/<slug>-review.md`. Marque as seções afetadas com `Verification: BLOCKED`, explique exatamente o que falhou e diferencie as verificações bloqueadas das fragilidades reais do artigo.
+9. Antes de responder, confira se `outputs/<slug>-review.md` existe em disco. Se faltar, crie o arquivo imediatamente com o motivo do bloqueio.
+
+Nunca encerre a conversa apenas com o plano. Nunca pergunte o que fazer em seguida. Só afirme que a análise está concluída se `outputs/<slug>-review.md` existir.

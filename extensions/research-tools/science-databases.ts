@@ -4,12 +4,12 @@ import { Type } from "typebox";
 import { createRequestPacer } from "./request-pacer.js";
 import { ArxivTopicQueryError, ArxivUnavailableError, searchArxiv } from "./science-database-arxiv.js";
 import { isEuropePmcFullTextQuery, searchEuropePmcFullText } from "./science-database-europepmc-fulltext.js";
-import { searchOpenAlex } from "./science-database-openalex.js";
+import { OpenAlexDoiNotFoundError, searchOpenAlex } from "./science-database-openalex.js";
 import { searchPreprints } from "./science-database-preprints.js";
 import { searchPubMed } from "./science-database-pubmed.js";
 import {
-	arrayValue, cleanQuery, DEFAULT_LIMIT, doiUrl, formatText, MAX_LIMIT, numberValue,
-	parseDoiQuery, parseRetryAfterMs, recordValue, REQUEST_TIMEOUT_MS, safeLimit, SCIENCE_DB_SCHEMA, sleep, stringValue, withTimeout,
+	arrayValue, cleanQuery, DEFAULT_LIMIT, doiUrl, formatText, isIndexUnavailable, MAX_LIMIT, numberValue,
+	parseDoiQuery, parseRetryAfterMs, recordValue, REQUEST_TIMEOUT_MS, safeLimit, SCIENCE_DB_SCHEMA, ScienceDatabaseRequestError, sleep, stringValue, withTimeout,
 } from "./science-database-utils.js";
 
 type ScienceDatabaseSource = "arxiv" | "biorxiv" | "crossref" | "europepmc" | "medrxiv" | "openalex" | "pubmed" | "semanticscholar";
@@ -23,16 +23,10 @@ const SEMANTIC_SCHOLAR_KEY_URL = "https://www.semanticscholar.org/product/api#ap
 const SCIENCE_DATABASE_SOURCE_IDS = ["arxiv", "biorxiv", "crossref", "europepmc", "medrxiv", "openalex", "pubmed", "semanticscholar"] as const;
 const OPENALEX_LOOKUP_QUERY = /^(?:openalex_\w+|rate-limit|authors?|author-search|sources?|venues?|citations?|references?|work|detail)(?::|\s|$)|^(?:W\d+|doi:\s*10\.|10\.\S+\/)/i;
 
-class ScienceDatabaseRequestError extends Error {
-	constructor(message: string, readonly status: number, readonly retryAfterMs?: number) {
-		super(message);
-	}
-}
-
 async function fetchJson(url: URL, headers: Record<string, string> = {}): Promise<unknown> {
 	return withTimeout(REQUEST_TIMEOUT_MS, async (signal) => {
 		const res = await fetch(url, { headers: { accept: "application/json", ...headers }, signal });
-		if (!res.ok) throw new ScienceDatabaseRequestError(`${url.hostname} request failed: ${res.status} ${res.statusText}`, res.status, parseRetryAfterMs(res.headers.get("retry-after")));
+		if (!res.ok) throw new ScienceDatabaseRequestError(`Falha na solicitação a ${url.hostname}: ${res.status} ${res.statusText}`, res.status, parseRetryAfterMs(res.headers.get("retry-after")));
 		return res.json();
 	});
 }
@@ -113,13 +107,13 @@ async function searchCrossref(params: ScienceDatabaseSearchParams): Promise<Reco
 		if (lookupDoi && error instanceof ScienceDatabaseRequestError && error.status === 404) {
 			return {
 				schema: SCIENCE_DB_SCHEMA, source: "crossref", query, totalCount: 0, returned: 0, results: [], provenance,
-				note: `Crossref has no record for DOI ${lookupDoi}. Some DOIs, including arXiv's, are registered elsewhere; try source arxiv or openalex.`,
+				note: `A Crossref não tem registro do DOI ${lookupDoi}. Alguns DOIs, como os do arXiv, são registrados em outros serviços. Tente a fonte arxiv ou openalex.`,
 			};
 		}
 		if (!(error instanceof ScienceDatabaseRequestError) || error.status !== 429) throw error;
 		throw new Error(mailto
-			? "Crossref rate-limited this request (HTTP 429). Wait a few seconds and retry, or look the DOI up with source openalex."
-			: "Crossref's public pool rate-limited this request (HTTP 429). Set CROSSREF_MAILTO to your email for Crossref's faster polite pool, wait and retry, or look the DOI up with source openalex.");
+			? "A Crossref limitou esta solicitação (HTTP 429). Aguarde alguns segundos e tente novamente ou consulte o DOI na fonte openalex."
+			: "O acesso público à Crossref atingiu o limite de solicitações (HTTP 429). Defina CROSSREF_MAILTO com seu e-mail para usar a fila preferencial, aguarde e tente novamente ou consulte o DOI na fonte openalex.");
 	}
 	const message = recordValue(payload.message);
 	const results = (lookupDoi ? [message] : arrayValue(message.items)).map(crossrefRecord);
@@ -158,13 +152,13 @@ async function fetchSemanticScholar(url: URL): Promise<unknown> {
 			return await fetchJson(url, apiKey ? { "x-api-key": apiKey } : {});
 		} catch (error) {
 			if (apiKey && error instanceof ScienceDatabaseRequestError && error.status === 403) {
-				throw new ScienceDatabaseRequestError("Semantic Scholar rejected SEMANTIC_SCHOLAR_API_KEY (HTTP 403). Check the key, or unset it to use the shared pool; search with source openalex meanwhile.", 403);
+				throw new ScienceDatabaseRequestError("O Semantic Scholar rejeitou SEMANTIC_SCHOLAR_API_KEY (HTTP 403). Confira a chave ou remova a variável para usar o acesso compartilhado. Enquanto isso, pesquise na fonte openalex.", 403);
 			}
 			if (!(error instanceof ScienceDatabaseRequestError) || error.status !== 429) throw error;
 			if (attempt >= maxAttempts) {
 				throw new ScienceDatabaseRequestError(apiKey
-					? `Semantic Scholar rate-limited this API key (HTTP 429) after ${maxAttempts} attempts. Wait and retry, or search with source openalex.`
-					: `Semantic Scholar's shared anonymous pool is rate-limited (HTTP 429) after one retry. Set SEMANTIC_SCHOLAR_API_KEY (free key: ${SEMANTIC_SCHOLAR_KEY_URL}) or search with source openalex.`, 429);
+					? `O Semantic Scholar limitou o uso desta chave de API (HTTP 429) após ${maxAttempts} tentativas. Aguarde e tente novamente ou pesquise na fonte openalex.`
+					: `O acesso anônimo compartilhado do Semantic Scholar atingiu o limite de solicitações (HTTP 429) mesmo após uma nova tentativa. Defina SEMANTIC_SCHOLAR_API_KEY (chave gratuita em ${SEMANTIC_SCHOLAR_KEY_URL}) ou pesquise na fonte openalex.`, 429);
 			}
 			await sleep(Math.min(error.retryAfterMs ?? 1_000 * 2 ** (attempt - 1), 15_000));
 		}
@@ -217,7 +211,7 @@ async function searchSemanticScholar(params: ScienceDatabaseSearchParams): Promi
 		if (sort !== "relevance" || process.env.SEMANTIC_SCHOLAR_API_KEY?.trim() || !(error instanceof ScienceDatabaseRequestError) || error.status !== 429) throw error;
 		sort = "citationCount:desc";
 		endpoints.push(makeUrl(sort));
-		note = `Relevance search was rate-limited (HTTP 429) on Semantic Scholar's shared anonymous pool, so these are citation-sorted bulk results. A free SEMANTIC_SCHOLAR_API_KEY avoids this: ${SEMANTIC_SCHOLAR_KEY_URL}`;
+		note = `A busca por relevância atingiu o limite de solicitações (HTTP 429) no acesso anônimo compartilhado do Semantic Scholar. Estes resultados vêm da busca em lote, ordenados por número de citações. Para evitar esse limite, obtenha uma SEMANTIC_SCHOLAR_API_KEY gratuita em ${SEMANTIC_SCHOLAR_KEY_URL}`;
 		payload = recordValue(await fetchSemanticScholar(endpoints[1]!));
 	}
 	const results = arrayValue(payload.data).slice(0, limit).flatMap(semanticScholarRecord);
@@ -229,10 +223,6 @@ async function searchSemanticScholar(params: ScienceDatabaseSearchParams): Promi
 }
 
 const isTimeout = (error: unknown): boolean => error instanceof Error && error.name === "AbortError";
-const isIndexUnavailable = (error: unknown): boolean =>
-	isTimeout(error) ||
-	(error instanceof ScienceDatabaseRequestError && (error.status === 429 || error.status >= 500)) ||
-	(error instanceof Error && /^OpenAlex request failed: (?:429|5\d\d)\b/.test(error.message));
 
 async function withIndexFallback(
 	run: () => Promise<Record<string, unknown>>,
@@ -241,7 +231,7 @@ async function withIndexFallback(
 ): Promise<Record<string, unknown>> {
 	try { return await run(); } catch (error) {
 		if (!fallback || !isIndexUnavailable(error)) throw error;
-		try { return { fallbackNote: describe(error instanceof Error ? error.message : String(error)), ...(await fallback()) }; } catch { throw error; }
+		try { return { fallbackNote: describe(error.message), ...(await fallback()) }; } catch { throw error; }
 	}
 }
 
@@ -263,7 +253,7 @@ async function lookupArxivIdsViaFallback(ids: string[], source: "semanticscholar
 				endpoints.push(...arrayValue(recordValue(lookup.provenance).endpoints).filter((e): e is string => typeof e === "string"));
 				results.push(...arrayValue(lookup.results).map(recordValue));
 			} catch (e) {
-				if (e instanceof Error && /^OpenAlex has no work for doi:/i.test(e.message)) notFound.push(id);
+				if (e instanceof OpenAlexDoiNotFoundError) notFound.push(id);
 				else throw e;
 			}
 		}
@@ -274,12 +264,12 @@ async function lookupArxivIdsViaFallback(ids: string[], source: "semanticscholar
 async function searchArxivWithFallback(params: ScienceDatabaseSearchParams, allowOpenAlexFallback = true): Promise<Record<string, unknown>> {
 	try { return await searchArxiv(params); } catch (error) {
 		if (error instanceof ArxivTopicQueryError) {
-			return { fallbackNote: "The arxiv source only looks up papers by ID, so this topic was searched with OpenAlex semantic search instead.", ...(await searchOpenAlex({ limit: params.limit, query: `semantic: ${error.topic}`, source: "openalex" })) };
+			return { fallbackNote: "A fonte arxiv só consulta artigos por ID. A busca por tema foi feita com a pesquisa semântica do OpenAlex.", ...(await searchOpenAlex({ limit: params.limit, query: `semantic: ${error.topic}`, source: "openalex" })) };
 		}
 		if (error instanceof ArxivUnavailableError) {
-			try { return { fallbackNote: `arXiv was unavailable (${error.message}); these records are from Semantic Scholar.`, ...(await lookupArxivIdsViaFallback(error.ids, "semanticscholar")) }; } catch {
+			try { return { fallbackNote: `O arXiv estava indisponível (${error.message}). Estes registros vêm do Semantic Scholar.`, ...(await lookupArxivIdsViaFallback(error.ids, "semanticscholar")) }; } catch {
 				if (!allowOpenAlexFallback) throw error;
-				try { return { fallbackNote: `arXiv and Semantic Scholar were unavailable (${error.message}); these records are from OpenAlex.`, ...(await lookupArxivIdsViaFallback(error.ids, "openalex")) }; } catch { throw error; }
+				try { return { fallbackNote: `O arXiv e o Semantic Scholar estavam indisponíveis (${error.message}). Estes registros vêm do OpenAlex.`, ...(await lookupArxivIdsViaFallback(error.ids, "openalex")) }; } catch { throw error; }
 			}
 		}
 		throw error;
@@ -295,29 +285,29 @@ async function scienceDatabaseSearch(params: ScienceDatabaseSearchParams): Promi
 	const openAlex = () => searchOpenAlex({ limit: params.limit, query: params.query, source: "openalex" });
 	const semanticScholar = () => searchSemanticScholar({ ...params, source: "semanticscholar" });
 	if (params.source === "semanticscholar") {
-		return withIndexFallback(semanticScholar, openAlex, (reason) => `Semantic Scholar was unavailable (${reason}); these results are from OpenAlex.`);
+		return withIndexFallback(semanticScholar, openAlex, (reason) => `O Semantic Scholar estava indisponível (${reason}). Estes resultados vêm do OpenAlex.`);
 	}
 	try {
 		const isLookup = OPENALEX_LOOKUP_QUERY.test(params.query.trim()) || Boolean(parseDoiQuery(params.query));
-		return await withIndexFallback(openAlex, isLookup ? undefined : semanticScholar, (reason) => `OpenAlex was unavailable (${reason}); these results are from Semantic Scholar.`);
+		return await withIndexFallback(openAlex, isLookup ? undefined : semanticScholar, (reason) => `O OpenAlex estava indisponível (${reason}). Estes resultados vêm do Semantic Scholar.`);
 	} catch (error) {
-		const arxivId = error instanceof Error ? /^OpenAlex has no work for doi:10\.48550\/arxiv\.(.+)$/i.exec(error.message)?.[1] : undefined;
+		const arxivId = error instanceof OpenAlexDoiNotFoundError ? /^10\.48550\/arxiv\.(.+)$/i.exec(error.doi)?.[1] : undefined;
 		if (!arxivId) throw error;
-		return { fallbackNote: `OpenAlex has no record of this arXiv DOI yet, so it was looked up on arXiv (${arxivId}).`, ...(await searchArxivWithFallback({ ...params, source: "arxiv", query: arxivId }, false)) };
+		return { fallbackNote: `O OpenAlex ainda não tem registro deste DOI do arXiv. A consulta foi feita no arXiv (${arxivId}).`, ...(await searchArxivWithFallback({ ...params, source: "arxiv", query: arxivId }, false)) };
 	}
 }
 
 export function registerScienceDatabaseTools(pi: ExtensionAPI): void {
 	pi.registerTool({
 		name: "feynman_science_database_search",
-		label: "Science Database Search",
-		description: "Search read-only scholarly literature databases: Semantic Scholar (citation-sorted by default), OpenAlex, arXiv ID lookup, PubMed (search, metadata, ID conversion, related articles, citation matching, copyright, PMC full-text routing), Europe PMC (metadata and open-access full-text sections), bioRxiv/medRxiv preprints, and Crossref DOI metadata with retraction and correction notices. Returns stable identifiers, bounded section snippets when requested, source URLs, and endpoint provenance.",
-		promptSnippet: "Search Semantic Scholar, OpenAlex, PubMed, Europe PMC metadata and open-access full-text sections, bioRxiv/medRxiv, or Crossref, or look up arXiv IDs, for source-backed literature evidence.",
+		label: "Pesquisa em bases científicas",
+		description: "Consulta bases de literatura científica em modo de leitura. Inclui Semantic Scholar (por padrão, em ordem de citações), OpenAlex, arXiv por ID, PubMed (pesquisa, metadados, conversão de IDs, artigos relacionados, identificação de referências, direitos autorais e acesso ao texto integral no PMC), Europe PMC (metadados e seções do texto integral de acesso aberto), preprints do bioRxiv e medRxiv e metadados de DOI da Crossref com avisos de retratação e correção. Retorna identificadores estáveis, trechos de tamanho limitado quando solicitados, URLs das fontes e os endereços consultados.",
+		promptSnippet: "Busca evidências na literatura pelo Semantic Scholar, OpenAlex, PubMed, Europe PMC (metadados e seções do texto integral de acesso aberto), bioRxiv, medRxiv ou Crossref, ou consulta IDs do arXiv.",
 		promptGuidelines: [
-			"Use feynman_science_database_search to find and pin down papers before making source-backed claims: Semantic Scholar for general discovery (prefer the default citation-count sort, which surfaces seminal work and is the least rate-limited; use sort=pub_date only when recency matters); OpenAlex for cross-discipline works (prefix the query with `semantic:` for embedding search that finds conceptual and recent matches keyword search misses), citation graphs, authors, venues, and OA status; arXiv only to look up known arXiv IDs (it has no topic search); PubMed for biomedical search, PMID metadata, PMID/PMCID/DOI conversion, related articles, citation matching, and copyright checks; Europe PMC for open-access full-text section snippets; bioRxiv/medRxiv for preprint DOI lookup, date/category windows, and published-preprint links; Crossref for DOI metadata and retraction or correction notices (pass the DOI alone as the query).",
-			"Exact literature modes: `openalex_search_works`, `openalex_get_work`, `openalex_citations`, `openalex_references`, `openalex_search_authors`, `openalex_get_author`, `openalex_venue_info`, and `arxiv_get_papers` (the arxiv source also accepts bare IDs such as 2309.08600). PubMed accepts `pmid:`, `convert:`, `related:`, `fulltext:`, `copyright:`, and `citation` prefixes; Europe PMC accepts `fulltext:`/`sections:` with a PMCID or PMID.",
-			"Preserve returned PMIDs, PMCIDs, DOIs, arXiv IDs, Semantic Scholar paper IDs, preprint DOIs, OpenAlex W/A/S IDs, author ORCIDs, citation/reference counts, OA status, Europe PMC full-text statuses and section inventories, source URLs, and endpoint provenance in research artifacts and answers.",
-			"Treat database summaries as retrieval evidence, then verify decisive claims against the full paper when needed.",
+			"Use feynman_science_database_search para encontrar e identificar artigos antes de fazer afirmações baseadas em fontes. Para buscas gerais, use o Semantic Scholar. Prefira a ordem padrão por citações, que destaca trabalhos fundamentais e tem menos restrições de uso. Use sort=pub_date apenas quando a data for importante. Consulte o OpenAlex para obras de várias áreas, grafos de citações, autores, veículos de publicação e condições de acesso aberto. Para encontrar conceitos e trabalhos recentes que escapam à busca por palavras-chave, use o prefixo `semantic:` na consulta ao OpenAlex para buscar por embeddings. Use o arXiv apenas para IDs conhecidos, pois ele não oferece busca por tema. Consulte o PubMed para pesquisas biomédicas, metadados por PMID, conversão de PMID/PMCID/DOI, artigos relacionados, identificação de referências e direitos autorais. Use o Europe PMC para trechos de seções do texto integral de acesso aberto. Consulte bioRxiv e medRxiv para DOIs de preprints, intervalos de datas, categorias e links para as versões publicadas. Consulte a Crossref para metadados de DOI e avisos de retratação ou correção, usando apenas o DOI como consulta.",
+			"Os modos de consulta exata são `openalex_search_works`, `openalex_get_work`, `openalex_citations`, `openalex_references`, `openalex_search_authors`, `openalex_get_author`, `openalex_venue_info` e `arxiv_get_papers`. A fonte arxiv também aceita IDs sem prefixo, como 2309.08600. O PubMed aceita os prefixos `pmid:`, `convert:`, `related:`, `fulltext:`, `copyright:` e `citation`. O Europe PMC aceita `fulltext:` e `sections:` com um PMCID ou PMID.",
+			"Nos arquivos de pesquisa e nas respostas, preserve os dados retornados, incluindo PMIDs, PMCIDs, DOIs, IDs do arXiv e de artigos do Semantic Scholar, DOIs de preprints, IDs W/A/S do OpenAlex, ORCIDs dos autores, contagens de citações e referências, condições de acesso aberto, disponibilidade do texto integral e listas de seções do Europe PMC, URLs das fontes e endereços consultados.",
+			"Use os resumos das bases como evidência da busca. Quando necessário, verifique as afirmações decisivas no texto integral do artigo.",
 		],
 		prepareArguments: (args) => {
 			if (!args || typeof args !== "object" || Array.isArray(args)) return args as never;
@@ -329,11 +319,11 @@ export function registerScienceDatabaseTools(pi: ExtensionAPI): void {
 			return input as never;
 		},
 		parameters: Type.Object({
-			source: Type.Unsafe({ description: "Database to search.", enum: [...SCIENCE_DATABASE_SOURCE_IDS], type: "string" }),
-			query: Type.String({ description: "Search query, exact literature command, identifier, paper title, or DOI. Examples: semantic: spending more inference compute instead of a bigger model year_from=2024, openalex_search_works:CRISPR year_from=2024 open_access_only=true, openalex_get_work:W2741809807, openalex_citations:W2741809807, openalex_search_authors:Jennifer Doudna, arxiv_get_papers:2309.08600,2401.00001, pmid:35486828, convert:35486828 id_type=pmid, fulltext:PMC9046468, citation journal=Nature year=2022 volume=604 first_page=123 author=Doudna." }),
-			limit: Type.Optional(Type.Number({ description: `Maximum records to return. Defaults to ${DEFAULT_LIMIT}, max ${MAX_LIMIT}.` })),
+			source: Type.Unsafe({ description: "Base de dados a consultar.", enum: [...SCIENCE_DATABASE_SOURCE_IDS], type: "string" }),
+			query: Type.String({ description: "Consulta, comando de busca exata na literatura, identificador, título do artigo ou DOI. Exemplos de uso incluem semantic: aumentar o processamento na inferência em vez de ampliar o modelo year_from=2024, openalex_search_works:CRISPR year_from=2024 open_access_only=true, openalex_get_work:W2741809807, openalex_citations:W2741809807, openalex_search_authors:Jennifer Doudna, arxiv_get_papers:2309.08600,2401.00001, pmid:35486828, convert:35486828 id_type=pmid, fulltext:PMC9046468, citation journal=Nature year=2022 volume=604 first_page=123 author=Doudna." }),
+			limit: Type.Optional(Type.Number({ description: `Número máximo de registros a retornar. O padrão é ${DEFAULT_LIMIT} e o limite é ${MAX_LIMIT}.` })),
 			sort: Type.Optional(Type.Union([Type.Literal("relevance"), Type.Literal("pub_date")], {
-				description: "PubMed sort order. For semanticscholar, prefer the default citation-count sort; use pub_date (newest first) only when recency matters. relevance falls back to the default when the anonymous pool is rate-limited. Ignored for other sources.",
+				description: "Ordem dos resultados no PubMed. Para semanticscholar, prefira a ordem padrão por número de citações. Use pub_date (mais recentes primeiro) apenas quando a data for importante. O modo relevance volta à ordem padrão se o acesso anônimo atingir o limite de solicitações. As demais fontes ignoram este parâmetro.",
 			})),
 		}),
 		async execute(_toolCallId, params) {
@@ -342,7 +332,7 @@ export function registerScienceDatabaseTools(pi: ExtensionAPI): void {
 				return { content: [{ type: "text", text: formatText(result) }], details: result };
 			} catch (error) {
 				if (!isTimeout(error)) throw error;
-				throw new Error(`${params.source} did not respond within ${REQUEST_TIMEOUT_MS / 1000} s. Retry, or search another source.`);
+				throw new Error(`${params.source} não respondeu em ${REQUEST_TIMEOUT_MS / 1000} s. Tente novamente ou pesquise em outra fonte.`);
 			}
 		},
 	});

@@ -181,7 +181,7 @@ test("science database tool exposes OpenAlex works, graph, authors, sources, and
 	const sourceDetailDetails = sourceDetail?.details as { mode: string; results: Array<{ sourceId: string; issnL: string }> };
 	const rateLimitDetails = rateLimit?.details as { error: string; mode: string; returned: number; results: Array<Record<string, unknown>> };
 
-	assert.match(searchDetails.credentialStatus, /^OPENALEX_API_KEY missing\. Get a free OpenAlex API key at https:\/\/openalex\.org\/settings\/api/);
+	assert.match(searchDetails.credentialStatus, /^OPENALEX_API_KEY ausente\. Obtenha uma chave de API gratuita do OpenAlex em https:\/\/openalex\.org\/settings\/api/);
 	assert.match(searchDetails.anonymousBudgetWarning ?? "", /OPENALEX_API_KEY/);
 	assert.equal(searchDetails.results[0]?.openalexId, "W2064815984");
 	assert.equal(searchDetails.results[0]?.source.sourceId, "S106963461");
@@ -190,7 +190,7 @@ test("science database tool exposes OpenAlex works, graph, authors, sources, and
 	assert.equal(detailDetails.doiClaimants.length, 2);
 	assert.equal(detailDetails.doiClaimants[0]?.openalexId, "W2064815984");
 	assert.deepEqual(detailDetails.doiClaimants.map((claimant) => claimant.isRetracted), [false, true]);
-	assert.match(detailDetails.doiResolutionNote, /selected the most-cited claimant W2064815984/);
+	assert.match(detailDetails.doiResolutionNote, /A obra selecionada foi a mais citada \(W2064815984\)/);
 	assert.equal(detailDetails.results[0]?.abstract, "CRISPR edits cells");
 	assert.deepEqual(detailDetails.results[0]?.referencedWorks, ["WREF1"]);
 	assert.equal(citationDetails.mode, "citations");
@@ -211,18 +211,18 @@ test("science database tool exposes OpenAlex works, graph, authors, sources, and
 	assert.equal(rateLimitDetails.returned, 0);
 	assert.ok(requests.every((url) => !url.includes("api_key=")));
 	assert.match(tool?.promptSnippet ?? "", /OpenAlex/);
-	assert.match(tool?.promptGuidelines?.join("\n") ?? "", /OpenAlex W\/A\/S IDs/);
+	assert.match(tool?.promptGuidelines?.join("\n") ?? "", /IDs W\/A\/S do OpenAlex/);
 
 	process.env.OPENALEX_API_KEY = "secret-key";
 	const keyed = await tool?.execute("call-openalex-keyed", { source: "openalex", query: "CRISPR base editing", limit: 2 });
 	const keyedDetails = keyed?.details as { credentialStatus: string; provenance: { endpoints: string[] } };
-	assert.equal(keyedDetails.credentialStatus, "OPENALEX_API_KEY present");
+	assert.equal(keyedDetails.credentialStatus, "OPENALEX_API_KEY configurada");
 	assert.equal(requests.at(-1)?.includes("api_key=secret-key"), true);
 	assert.equal(keyedDetails.provenance.endpoints[0]?.includes("secret-key"), false);
 	assert.equal(keyedDetails.provenance.endpoints[0]?.includes("%5Bredacted%5D"), true);
 	const keyedRateLimit = await tool?.execute("call-openalex-keyed-rate-limit", { source: "openalex", query: "rate-limit", limit: 1 });
 	const keyedRateLimitDetails = keyedRateLimit?.details as { credentialStatus: string; provenance: { endpoints: string[] }; results: Array<Record<string, unknown>> };
-	assert.equal(keyedRateLimitDetails.credentialStatus, "OPENALEX_API_KEY present");
+	assert.equal(keyedRateLimitDetails.credentialStatus, "OPENALEX_API_KEY configurada");
 	assert.equal(requests.at(-1)?.includes("api_key=secret-key"), true);
 	assert.equal(keyedRateLimitDetails.provenance.endpoints[0]?.includes("secret-key"), false);
 	assert.deepEqual(keyedRateLimitDetails.results[0]?.rate_limit, { daily_remaining_usd: 0.95 });
@@ -264,7 +264,7 @@ test("OpenAlex failures without a key explain how to get a free key", async () =
 
 	await assert.rejects(
 		registerTools().get("feynman_science_database_search")!.execute("call-openalex-429", { source: "openalex", query: "sparse autoencoders" }),
-		/429 Too Many Requests\. Anonymous search is temporarily rate-limited Get a free OpenAlex API key at https:\/\/openalex\.org\/settings\/api and set OPENALEX_API_KEY/,
+		/429 Too Many Requests\. Anonymous search is temporarily rate-limited Obtenha uma chave de API gratuita do OpenAlex em https:\/\/openalex\.org\/settings\/api e defina OPENALEX_API_KEY/,
 	);
 	await assert.rejects(
 		registerTools().get("feynman_science_database_search")!.execute("call-openalex-exact-429", { source: "openalex", query: "openalex_search_works:sparse autoencoders" }),
@@ -277,13 +277,13 @@ test("an OpenAlex lookup of an ID that does not exist says so and how to search 
 	const tool = registerTools().get("feynman_science_database_search")!;
 
 	for (const [query, entity, search] of [
-		["author: Geoffrey Hinton", "author", "openalex_search_authors:"],
-		["openalex_get_author:Jennifer Doudna", "author", "openalex_search_authors:"],
-		["openalex_get_work:Attention is all you need", "work", "openalex_search_works:"],
-		["work: W99999999999", "work", "openalex_search_works:"],
+		["author: Geoffrey Hinton", "o autor", "openalex_search_authors:"],
+		["openalex_get_author:Jennifer Doudna", "o autor", "openalex_search_authors:"],
+		["openalex_get_work:Attention is all you need", "a obra", "openalex_search_works:"],
+		["work: W99999999999", "a obra", "openalex_search_works:"],
 	]) {
 		await assert.rejects(tool.execute("call-openalex-404", { source: "openalex", query }), (error: Error) => {
-			assert.match(error.message, new RegExp(`OpenAlex has no ${entity} `));
+			assert.match(error.message, new RegExp(`O OpenAlex não encontrou ${entity} `));
 			assert.ok(error.message.includes(search), error.message);
 			assert.doesNotMatch(error.message, /doctype/);
 			return true;

@@ -1,6 +1,6 @@
 ---
 name: session-log
-description: Write a durable session log capturing completed work, findings, open questions, and next steps. Use when the user asks to log progress, save session notes, write up what was done, or create a research diary entry.
+description: Registra o trabalho realizado, os resultados, as questões em aberto e os próximos passos. Use para salvar o progresso, as notas de sessão ou uma entrada no diário de pesquisa.
 ---
 
 # Session Log

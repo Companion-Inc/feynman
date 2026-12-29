@@ -45,7 +45,7 @@ export function getFeynmanUpgradeLines(
 			: "curl -fsSL https://feynman.is/install | bash"
 		: `npm install -g ${FEYNMAN_PACKAGE_NAME}`;
 	return [
-		`A newer Feynman is available: ${latestVersion} (installed ${currentVersion}).`,
-		`Update the CLI itself with: ${upgradeCommand}`,
+		`Nova versão do Feynman disponível: ${latestVersion} (versão instalada: ${currentVersion}).`,
+		`Para atualizar o Feynman, execute ${upgradeCommand}`,
 	];
 }

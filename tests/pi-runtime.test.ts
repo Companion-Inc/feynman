@@ -261,7 +261,7 @@ test("resolveBundledAlphaCliPath prefers package-local alpha", () => {
 	const appRoot = mkdtempSync(join(tmpdir(), "feynman-alpha-cli-"));
 	const packageLocalAlpha = join(appRoot, "node_modules", "@companion-ai", "alpha-hub", "bin", "alpha");
 
-	assert.throws(() => resolveBundledAlphaCliPath(appRoot), /Bundled alphaXiv CLI not found/);
+	assert.throws(() => resolveBundledAlphaCliPath(appRoot), /O cliente alphaXiv incluído no Feynman não foi encontrado/);
 	mkdirSync(join(appRoot, "node_modules", "@companion-ai", "alpha-hub", "bin"), { recursive: true });
 	writeFileSync(packageLocalAlpha, "", "utf8");
 	assert.equal(resolveBundledAlphaCliPath(appRoot), packageLocalAlpha);

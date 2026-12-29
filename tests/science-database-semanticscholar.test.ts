@@ -153,7 +153,7 @@ test("anonymous semanticscholar stops after one retry and explains how to get a 
 
 	await assert.rejects(
 		searchTool().execute("s2-429", { source: "semanticscholar", query: "sparse autoencoders" }),
-		/rate-limited \(HTTP 429\) after one retry\. Set SEMANTIC_SCHOLAR_API_KEY \(free key: https:\/\/www\.semanticscholar\.org\/product\/api#api-key-form\)/,
+		/atingiu o limite de solicitações \(HTTP 429\) mesmo após uma nova tentativa\. Defina SEMANTIC_SCHOLAR_API_KEY \(chave gratuita em https:\/\/www\.semanticscholar\.org\/product\/api#api-key-form\)/,
 	);
 	assert.equal(calls, 2);
 });
@@ -168,7 +168,7 @@ test("keyed semanticscholar stops after six attempts", async () => {
 
 	await assert.rejects(
 		searchTool().execute("s2-keyed-429", { source: "semanticscholar", query: "sparse autoencoders" }),
-		/rate-limited this API key \(HTTP 429\) after 6 attempts\./,
+		/limitou o uso desta chave de API \(HTTP 429\) após 6 tentativas\./,
 	);
 	assert.equal(calls, 6);
 });
@@ -200,7 +200,7 @@ test("anonymous semanticscholar relevance search falls back to citation-sorted b
 	]);
 	assert.equal(details.sort, "citationCount:desc");
 	assert.equal(details.returned, 2);
-	assert.match(details.note ?? "", /rate-limited \(HTTP 429\).*SEMANTIC_SCHOLAR_API_KEY/);
+	assert.match(details.note ?? "", /atingiu o limite de solicitações \(HTTP 429\).*SEMANTIC_SCHOLAR_API_KEY/);
 	assert.equal(details.provenance.endpoints.length, 2);
 });
 
@@ -214,7 +214,7 @@ test("keyed semanticscholar relevance search still fails after a 429", async () 
 
 	await assert.rejects(
 		searchTool().execute("s2-keyed-429", { source: "semanticscholar", query: "speculative decoding", sort: "relevance" }),
-		/rate-limited this API key \(HTTP 429\)/,
+		/limitou o uso desta chave de API \(HTTP 429\)/,
 	);
 	assert.equal(calls, 6);
 });
@@ -229,7 +229,7 @@ test("a rejected Semantic Scholar key says so instead of a bare 403", async () =
 
 	await assert.rejects(
 		searchTool().execute("s2-bad-key", { source: "semanticscholar", query: "speculative decoding" }),
-		/Semantic Scholar rejected SEMANTIC_SCHOLAR_API_KEY \(HTTP 403\)/,
+		/O Semantic Scholar rejeitou SEMANTIC_SCHOLAR_API_KEY \(HTTP 403\)/,
 	);
 	assert.equal(calls, 1, "403 is not retried");
 });
@@ -257,7 +257,7 @@ test("a rate-limited Semantic Scholar search is answered from OpenAlex and says 
 
 	const result = await searchTool().execute("s2-fallback", { source: "semanticscholar", query: "test-time compute scaling" });
 	const details = result.details as { fallbackNote?: string; results: Array<{ openalexId?: string }> };
-	assert.match(details.fallbackNote ?? "", /^Semantic Scholar was unavailable \(.*429.*\); these results are from OpenAlex\.$/);
+	assert.match(details.fallbackNote ?? "", /^O Semantic Scholar estava indisponível \(.*429.*\)\. Estes resultados vêm do OpenAlex\.$/);
 	assert.equal(details.results[0]?.openalexId, "W4406492615");
 	assert.ok(result.content[0]!.text.startsWith('{\n  "fallbackNote"'));
 });
@@ -275,12 +275,12 @@ test("an overloaded OpenAlex topic search is answered from Semantic Scholar, but
 
 	const result = await searchTool().execute("oa-fallback", { source: "openalex", query: "semantic: test-time compute scaling year_from=2024" });
 	const details = result.details as { fallbackNote?: string; source: string; returned: number };
-	assert.match(details.fallbackNote ?? "", /^OpenAlex was unavailable \(OpenAlex request failed: 429/);
+	assert.match(details.fallbackNote ?? "", /^O OpenAlex estava indisponível \(Falha na solicitação ao OpenAlex: 429/);
 	assert.equal(details.source, "semanticscholar");
 	assert.ok(details.returned > 0);
 
 	hosts.length = 0;
-	await assert.rejects(searchTool().execute("oa-lookup", { source: "openalex", query: "openalex_get_work:W4406492615" }), /OpenAlex request failed: 429/);
+	await assert.rejects(searchTool().execute("oa-lookup", { source: "openalex", query: "openalex_get_work:W4406492615" }), /Falha na solicitação ao OpenAlex: 429/);
 	assert.deepEqual([...new Set(hosts)], ["api.openalex.org"]);
 });
 
@@ -289,7 +289,7 @@ test("when both indexes are down the original error is reported", async () => {
 	globalThis.fetch = async () => new Response("down", { status: 503, statusText: "Service Unavailable" });
 	await assert.rejects(
 		searchTool().execute("both-down", { source: "semanticscholar", query: "sparse autoencoders" }),
-		/api\.semanticscholar\.org request failed: 503/,
+		/Falha na solicitação a api\.semanticscholar\.org: 503/,
 	);
 });
 
@@ -301,11 +301,11 @@ test("a timed-out search falls back to the other index, and a timeout with no fa
 		return jsonResponse({ meta: { count: 1 }, results: [openAlexWork] });
 	}) as typeof fetch;
 	const fallback = await searchTool().execute("s2-timeout", { source: "semanticscholar", query: "test-time compute" });
-	assert.match(String((fallback.details as { fallbackNote?: string }).fallbackNote), /^Semantic Scholar was unavailable \(This operation was aborted\)/);
+	assert.match(String((fallback.details as { fallbackNote?: string }).fallbackNote), /^O Semantic Scholar estava indisponível \(This operation was aborted\)/);
 
 	globalThis.fetch = (async () => abort()) as typeof fetch;
 	await assert.rejects(
 		searchTool().execute("crossref-timeout", { source: "crossref", query: "10.1038/nature14539" }),
-		/^Error: crossref did not respond within 25 s\. Retry, or search another source\.$/,
+		/^Error: crossref não respondeu em 25 s\. Tente novamente ou pesquise em outra fonte\.$/,
 	);
 });

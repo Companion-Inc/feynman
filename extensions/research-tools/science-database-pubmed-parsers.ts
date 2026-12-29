@@ -137,7 +137,7 @@ export function parseFullTextXml(xml: string, pmcid: string, fallback: Record<st
 	const sections = jatsChildren(orderedBody, "sec")
 		.map((section, index) => ({
 			index: index + 1,
-			title: jatsText(jatsChildren(section, "title")[0]) || `Section ${index + 1}`,
+			title: jatsText(jatsChildren(section, "title")[0]) || `Seção ${index + 1}`,
 			textSnippet: truncateText(jatsText(section, new Set(["fig", "table-wrap", "sec"])), SECTION_TEXT_SNIPPET_CHARS),
 		}))
 		.filter((section) => section.textSnippet)
@@ -161,7 +161,7 @@ export function parseFullTextXml(xml: string, pmcid: string, fallback: Record<st
 		copyright: prune({ statement: textValue(permissions["copyright-statement"]), year: numberValue(textValue(permissions["copyright-year"])) }),
 		rawXmlBytes: Buffer.byteLength(xml, "utf8"),
 		url: `https://pmc.ncbi.nlm.nih.gov/articles/${pmcid}/`,
-		contentPolicy: "Returned section snippets are bounded; raw fullTextXML is not included in tool output.",
+		contentPolicy: "A ferramenta limita o tamanho dos trechos de cada seção e não inclui o fullTextXML bruto na resposta.",
 	});
 }
 

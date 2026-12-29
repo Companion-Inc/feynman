@@ -216,7 +216,7 @@ for (const invalid of [
 		writeFileSync(settingsPath, settings);
 		await assert.rejects(
 			ensureFeynmanSettings(settingsPath, bundledSettingsPath, appRoot, "medium", join(root, "absent-auth.json")),
-			/Invalid subagent config/,
+			/Configuração inválida dos subagentes/,
 		);
 		assert.equal(readFileSync(configPath, "utf8"), invalid);
 		assert.equal(readFileSync(settingsPath, "utf8"), settings);
@@ -231,7 +231,7 @@ test("invalid main settings fail closed before creating subagent defaults", asyn
 	writeFileSync(settingsPath, "{");
 	await assert.rejects(
 		ensureFeynmanSettings(settingsPath, bundledSettingsPath, appRoot, "medium", join(root, "absent-auth.json")),
-		/Invalid Feynman settings/,
+		/Configurações inválidas do Feynman/,
 	);
 	assert.equal(readFileSync(settingsPath, "utf8"), "{");
 	assert.equal(existsSync(join(root, "extensions")), false);
@@ -281,7 +281,7 @@ test("invalid settings name the JSON error", async (t) => {
 	writeFileSync(settingsPath, '{ "theme": "feynman", }');
 	await assert.rejects(
 		ensureFeynmanSettings(settingsPath, bundledSettingsPath, appRoot, "medium", join(root, "absent-auth.json")),
-		/Invalid Feynman settings at .*settings\.json: .*JSON.*\. Fix the JSON or delete the file\. The file was not changed\./,
+		/Configurações inválidas do Feynman em .*settings\.json: .*JSON.*\. Corrija o JSON ou exclua o arquivo\. O arquivo não foi alterado\./,
 	);
 });
 
@@ -489,8 +489,8 @@ test("non-JSON settings load failures do not tell the user to fix JSON or delete
 		ensureFeynmanSettings(settingsPath, bundledSettingsPath, appRoot, "medium", join(root, "auth.json")),
 		(error: unknown) => {
 			assert.ok(error instanceof Error);
-			assert.match(error.message, /Could not read Feynman settings/);
-			assert.doesNotMatch(error.message, /Fix the JSON or delete the file/);
+			assert.match(error.message, /Não foi possível ler as configurações do Feynman/);
+			assert.doesNotMatch(error.message, /Corrija o JSON ou exclua o arquivo/);
 			return true;
 		},
 	);

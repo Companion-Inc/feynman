@@ -1,6 +1,6 @@
 ---
 name: paper-code-audit
-description: Compare a paper's claims against its public codebase. Use when the user asks to audit a paper, check code-claim consistency, verify reproducibility of a specific paper, or find mismatches between a paper and its implementation.
+description: Compara as afirmações de um artigo com o código público. Use para auditar artigos, verificar a reprodutibilidade ou identificar divergências na implementação.
 ---
 
 # Paper-Code Audit

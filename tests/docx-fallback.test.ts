@@ -30,7 +30,7 @@ test("a document_parse failure for missing LibreOffice returns the .docx text in
 
 	const result = handler!(failure("@thesis-draft.docx"), { cwd: fixtures }) as { isError: boolean; content: Array<{ text: string }> };
 	assert.equal(result.isError, false);
-	assert.match(result.content[0]!.text, /^LibreOffice is not installed, so this is the document's paragraph text/);
+	assert.match(result.content[0]!.text, /^O LibreOffice não está instalado\. O texto dos parágrafos foi extraído diretamente do \.docx/);
 	assert.match(result.content[0]!.text, /Chapter 1\tIntroduction/);
 
 	assert.equal(handler!(failure("slides.pptx"), { cwd: fixtures }), undefined);

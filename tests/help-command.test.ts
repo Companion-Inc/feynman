@@ -47,7 +47,9 @@ test("Feynman help omits generic scheduler and process package commands", async 
 	const helpItems = selectedItems[0] ?? [];
 	assert.ok(helpItems.some((item) => item.startsWith("/search ")));
 	assert.ok(helpItems.some((item) => item.startsWith("/websearch ")));
-	assert.ok(helpItems.some((item) => item.startsWith("/hotkeys ")));
+	assert.ok(helpItems.includes("/hotkeys — Mostra os atalhos de teclado."));
+	assert.ok(helpItems.includes("--- Projeto e sessão ---"));
+	assert.ok(helpItems.includes("--- Comandos dos pacotes ---"));
 	assert.equal(helpItems.some((item) => item.startsWith("/ps ")), false);
 	assert.equal(helpItems.some((item) => item.startsWith("/schedule-prompt ")), false);
 });
@@ -159,9 +161,9 @@ test("Feynman tool browser omits generic scheduler and process package tools", a
 	await registered.get("tools")?.handler([], ctx);
 
 	const toolItems = selectedItems[0] ?? [];
-	assert.ok(toolItems.some((item) => item.startsWith("alpha_search ") && item.endsWith("[extension]")));
-	assert.ok(toolItems.some((item) => item.startsWith("hf_dataset_info ") && item.endsWith("[extension]")));
-	assert.ok(toolItems.some((item) => item.startsWith("web_search ")));
+	assert.ok(toolItems.some((item) => item.startsWith("alpha_search ") && item.endsWith("[extensão]")));
+	assert.ok(toolItems.some((item) => item.startsWith("hf_dataset_info ") && item.endsWith("[extensão]")));
+	assert.ok(toolItems.some((item) => item.startsWith("web_search — Faz uma busca na web.")));
 	assert.ok(toolItems.some((item) => item.startsWith("document_parse ")));
 	assert.ok(toolItems.some((item) => item.startsWith("subagent ")));
 	assert.ok(toolItems.some((item) => item.startsWith("subagent_workflow ")));

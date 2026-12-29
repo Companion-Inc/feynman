@@ -10,7 +10,7 @@ const ARTIFACT_DIRS = ["papers", "outputs", "experiments", "notes"];
 const ARTIFACT_EXTS = new Set([".md", ".tex", ".pdf", ".py", ".csv", ".json", ".html", ".txt", ".log"]);
 
 const pathExists = (path: string) => stat(path).then(() => true, () => false);
-const formatSize = (bytes: number) => (bytes < 1024 ? `${bytes}B` : bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)}KB` : `${(bytes / (1024 * 1024)).toFixed(1)}MB`);
+const formatSize = (bytes: number) => (bytes < 1024 ? `${bytes}B` : bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)}KB` : `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")}MB`);
 
 async function collectArtifacts(cwd: string): Promise<{ label: string; path: string }[]> {
 	const items: { label: string; path: string; mtime: number }[] = [];
@@ -38,7 +38,7 @@ async function collectArtifacts(cwd: string): Promise<{ label: string; path: str
 
 export function registerInitCommand(pi: ExtensionAPI): void {
 	pi.registerCommand("init", {
-		description: getExtensionCommandSpec("init")?.description ?? "Initialize AGENTS.md and session-log folders for a research project.",
+		description: getExtensionCommandSpec("init")?.description,
 		handler: async (_args, ctx) => {
 			await mkdir(resolvePath(ctx.cwd, "notes", "session-logs"), { recursive: true });
 			const created: string[] = [];
@@ -55,7 +55,7 @@ export function registerInitCommand(pi: ExtensionAPI): void {
 				}
 			}
 			ctx.ui.notify(
-				`${created.length > 0 ? `created: ${created.join(", ")}` : "created: nothing"}${skipped.length > 0 ? `; kept existing: ${skipped.join(", ")}` : ""}`,
+				`${created.length > 0 ? `Arquivos criados: ${created.join(", ")}` : "Nenhum arquivo criado"}${skipped.length > 0 ? `. Arquivos preservados: ${skipped.join(", ")}` : ""}`,
 				"info",
 			);
 		},
@@ -64,13 +64,13 @@ export function registerInitCommand(pi: ExtensionAPI): void {
 
 export function registerOutputsCommand(pi: ExtensionAPI): void {
 	pi.registerCommand("outputs", {
-		description: "Browse all research artifacts (papers, outputs, experiments, notes).",
+		description: getExtensionCommandSpec("outputs")?.description,
 		handler: async (_args, ctx) => {
 			const items = await collectArtifacts(ctx.cwd);
-			if (items.length === 0) return ctx.ui.notify("No artifacts found. Use /lit, /draft, /review, or /deepresearch to create some.", "info");
-			const selected = await ctx.ui.select(`Artifacts (${items.length})`, items.map((i) => i.label));
+			if (items.length === 0) return ctx.ui.notify("Nenhum arquivo de pesquisa encontrado. Use /lit, /draft, /review ou /deepresearch para gerar resultados.", "info");
+			const selected = await ctx.ui.select(`Arquivos de pesquisa (${items.length})`, items.map((i) => i.label));
 			const match = selected ? items.find((i) => i.label === selected) : undefined;
-			if (match) ctx.ui.setEditorText(`read ${match.path}`);
+			if (match) ctx.ui.setEditorText(`Leia ${match.path}`);
 		},
 	});
 }

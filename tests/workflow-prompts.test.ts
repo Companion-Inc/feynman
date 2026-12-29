@@ -7,8 +7,8 @@ import { readFileSync } from "node:fs";
 for (const name of ["deepresearch", "lit"]) {
 	test(`/${name} continues after writing its plan unless the user asked to review it`, () => {
 		const prompt = readFileSync(`prompts/${name}.md`, "utf8");
-		assert.match(prompt, /continue immediately in the same turn/);
-		assert.doesNotMatch(prompt, /stop and ask for explicit confirmation before gathering evidence/);
+		assert.match(prompt, /prossiga imediatamente no mesmo turno/);
+		assert.match(prompt, /Só aguarde confirmação se o usuário tiver solicitado a revisão prévia do plano/);
 	});
 }
 
@@ -22,6 +22,14 @@ for (const name of ["deepresearch", "lit", "summarize"]) {
 	test(`/${name} launches its workflow script only after the write succeeds, not in parallel with it`, () => {
 		const prompt = readFileSync(`prompts/${name}.md`, "utf8");
 		assert.match(prompt, /-workflow\.js/);
-		assert.match(prompt, /after the write succeeds, in a later tool call \(not in parallel with the write\)/i);
+		assert.match(prompt, /após a gravação bem-sucedida, em uma chamada posterior e nunca em paralelo com a escrita/i);
 	});
 }
+
+test("Feynman and its bundled subagents default to pt-BR and respect explicit language requests", () => {
+	for (const file of ["SYSTEM", "agents/researcher", "agents/writer", "agents/verifier", "agents/reviewer"]) {
+		const prompt = readFileSync(`.feynman/${file}.md`, "utf8");
+		assert.match(prompt, /português do Brasil \(pt-BR\).*pedir outro idioma/, file);
+		assert.match(prompt, /Preserve citações literais, títulos originais das fontes/, file);
+	}
+});

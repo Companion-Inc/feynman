@@ -64,7 +64,7 @@ function parseInputIds(query: string, limit: number): InputId[] {
 		ids.push(n);
 		if (ids.length >= limit) break;
 	}
-	if (!ids.length) throw new Error("Europe PMC full-text lookup requires PMCID or PMID input, for example fulltext:PMC5815332.");
+	if (!ids.length) throw new Error("Informe um PMCID ou PMID para buscar o texto integral no Europe PMC, por exemplo fulltext:PMC5815332.");
 	return ids;
 }
 
@@ -82,7 +82,7 @@ async function fetchWithRetry(url: URL, accept: string): Promise<Response> {
 			await sleep(Math.min(2 ** (attempt + 1) * 1000, 10_000));
 		}
 	}
-	throw new Error("Europe PMC request failed before a response was available.");
+	throw new Error("A solicitação ao Europe PMC falhou antes de receber uma resposta.");
 }
 
 const unavailable = (endpoints: string[], base: Record<string, unknown>, fullTextStatus: string, detail: string) => ({
@@ -143,17 +143,17 @@ function parseJats(xml: string): Record<string, unknown> {
 
 async function fetchArticle(input: InputId, deadlineMs: number): Promise<{ endpoints: string[]; result: Record<string, unknown> }> {
 	if (input.type === "unknown") {
-		return unavailable([], { inputId: input.inputId, inputIdType: "unknown", found: false }, "invalid_id", "Unrecognized ID format. Expected a PMID, PMCID, or supported PubMed Central/Europe PMC URL.");
+		return unavailable([], { inputId: input.inputId, inputIdType: "unknown", found: false }, "invalid_id", "Formato de ID desconhecido. Informe um PMID, PMCID ou URL compatível do PubMed Central ou Europe PMC.");
 	}
 	const searchUrl = new URL(`${EUROPE_PMC_REST_BASE}/search`);
 	searchUrl.search = new URLSearchParams({ query: input.type === "pmid" ? `EXT_ID:${input.inputId} AND SRC:MED` : `PMCID:${input.inputId}`, format: "json", resultType: "core", pageSize: "1" }).toString();
 	const searchRes = await fetchWithRetry(searchUrl, "application/json");
-	if (!searchRes.ok) throw new Error(`Europe PMC request failed: ${searchRes.status} ${searchRes.statusText}`);
+	if (!searchRes.ok) throw new Error(`Falha na solicitação ao Europe PMC: ${searchRes.status} ${searchRes.statusText}`);
 	const hit = recordValue(listValue(recordValue(recordValue(await searchRes.json()).resultList).result)[0]);
 	const pmid = scalarString(hit.pmid) ?? scalarString(hit.id);
 	const pmcid = scalarString(hit.pmcid)?.toUpperCase();
 	if ((input.type === "pmid" ? pmid : pmcid) !== input.inputId) {
-		return unavailable([searchUrl.toString()], { inputId: input.inputId, inputIdType: input.type, found: false }, "not_found", "ID did not resolve via the Europe PMC search endpoint.");
+		return unavailable([searchUrl.toString()], { inputId: input.inputId, inputIdType: input.type, found: false }, "not_found", "A busca no Europe PMC não encontrou o ID.");
 	}
 	const source = scalarString(hit.source);
 	const id = scalarString(hit.id);
@@ -167,29 +167,29 @@ async function fetchArticle(input: InputId, deadlineMs: number): Promise<{ endpo
 		abstract: truncateText(scalarString(hit.abstractText), 2_000),
 		url: pmcid ? `https://europepmc.org/articles/${encodeURIComponent(pmcid)}` : source && id ? `https://europepmc.org/article/${encodeURIComponent(source)}/${encodeURIComponent(id)}` : undefined,
 	};
-	if (!result.isOpenAccess) return unavailable([searchUrl.toString()], result, "not_open_access", "isOpenAccess=N: not in the Europe PMC open-access full-text subset.");
-	if (!pmcid) return unavailable([searchUrl.toString()], result, "no_pmcid", "No PMCID assigned; fullTextXML requires a PMCID.");
-	if (Date.now() >= deadlineMs) return unavailable([searchUrl.toString()], result, "not_processed", "Deadline elapsed before fullTextXML fetch; retry with fewer IDs.");
+	if (!result.isOpenAccess) return unavailable([searchUrl.toString()], result, "not_open_access", "isOpenAccess=N indica que o artigo está fora do acervo de textos integrais de acesso aberto do Europe PMC.");
+	if (!pmcid) return unavailable([searchUrl.toString()], result, "no_pmcid", "O artigo não tem o PMCID exigido pelo fullTextXML.");
+	if (Date.now() >= deadlineMs) return unavailable([searchUrl.toString()], result, "not_processed", "O prazo terminou antes da consulta ao fullTextXML. Tente novamente com menos IDs.");
 	const xmlUrl = new URL(`${EUROPE_PMC_REST_BASE}/${encodeURIComponent(pmcid)}/fullTextXML`);
 	const xmlRes = await fetchWithRetry(xmlUrl, "application/xml,text/xml,*/*");
 	const endpoints = [searchUrl.toString(), xmlUrl.toString()];
-	if (xmlRes.status === 404) return unavailable(endpoints, result, "xml_not_available", `fullTextXML returned HTTP 404 for ${pmcid}.`);
-	if (!xmlRes.ok) throw new Error(`Europe PMC fullTextXML request failed: ${xmlRes.status} ${xmlRes.statusText}`);
+	if (xmlRes.status === 404) return unavailable(endpoints, result, "xml_not_available", `O fullTextXML retornou HTTP 404 para ${pmcid}.`);
+	if (!xmlRes.ok) throw new Error(`Falha na solicitação ao fullTextXML do Europe PMC: ${xmlRes.status} ${xmlRes.statusText}`);
 	const xml = await xmlRes.text();
-	if (!xml) return unavailable(endpoints, result, "xml_not_available", `fullTextXML returned HTTP ${xmlRes.status} for ${pmcid}.`);
+	if (!xml) return unavailable(endpoints, result, "xml_not_available", `O fullTextXML retornou HTTP ${xmlRes.status} para ${pmcid}.`);
 	const parsed = parseJats(xml);
 	return {
 		endpoints,
 		result: {
 			...result, ...parsed, fullTextAvailable: true, fullTextStatus: "retrieved", rawXmlBytes: xml.length,
 			title: scalarString(parsed.title) ?? result.title, abstract: scalarString(parsed.abstract) ?? result.abstract,
-			contentPolicy: "Returned section snippets are bounded; raw fullTextXML is not included in tool output.",
+			contentPolicy: "A ferramenta limita o tamanho dos trechos de cada seção e não inclui o fullTextXML bruto na resposta.",
 		},
 	};
 }
 
 export async function searchEuropePmcFullText(params: EuropePmcFullTextSearchParams): Promise<Record<string, unknown>> {
-	const query = cleanQuery(params.query, "Europe PMC full-text lookup requires a non-empty query.");
+	const query = cleanQuery(params.query, "Informe uma consulta para buscar o texto integral no Europe PMC.");
 	const deadlineMs = Date.now() + DEADLINE_MS;
 	const fetched: Array<{ endpoints: string[]; result: Record<string, unknown> }> = [];
 	for (const input of parseInputIds(query, safeLimit(params.limit, 2, 5))) fetched.push(await fetchArticle(input, deadlineMs));

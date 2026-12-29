@@ -4,6 +4,7 @@ import { createRequestPacer } from "./request-pacer.js";
 import {
 	cleanQuery,
 	doiUrl,
+	isIndexUnavailable,
 	listValue,
 	parseKeyValueQuery,
 	parseRetryAfterMs,
@@ -11,6 +12,7 @@ import {
 	REQUEST_TIMEOUT_MS,
 	SCIENCE_DB_SCHEMA,
 	SCIENCE_DB_USER_AGENT,
+	ScienceDatabaseRequestError,
 	sleep,
 	stringValue,
 	withTimeout,
@@ -56,7 +58,7 @@ async function fetchText(url: URL, accept: string): Promise<string> {
 					const backoffMs = arxivRetryDelayOverrideMs ?? Math.min(ARXIV_MIN_GAP_MS * 2 ** attempt + Math.random() * 750, ARXIV_MAX_RETRY_WAIT_MS);
 					return { retryMs: Math.min(retryAfterMs ?? backoffMs, ARXIV_MAX_RETRY_WAIT_MS) };
 				}
-				if (!response.ok) throw new Error(`${url.hostname} request failed: ${response.status} ${response.statusText}`);
+				if (!response.ok) throw new ScienceDatabaseRequestError(`Falha na solicitação a ${url.hostname}: ${response.status} ${response.statusText}`, response.status);
 				return { text: await response.text() };
 			}),
 		);
@@ -110,7 +112,7 @@ export function arxivTopicText(query: string): string {
 export async function searchArxiv(params: { query: string }): Promise<Record<string, unknown>> {
 	const query = cleanQuery(params.query);
 	if (/^arxiv_search\b/i.test(query)) {
-		throw new Error("arXiv topic search was removed. Search with source semanticscholar or openalex, then look up arXiv IDs here.");
+		throw new Error("A busca por tema no arXiv foi removida. Pesquise em semanticscholar ou openalex e depois consulte aqui os IDs do arXiv.");
 	}
 	const stripped = query.replace(/^arxiv_get_papers(?::|\s+)?/i, "").trim();
 	const parsed = parseKeyValueQuery(stripped);
@@ -124,7 +126,7 @@ export async function searchArxiv(params: { query: string }): Promise<Record<str
 	}
 	if (!ids.length) {
 		throw new ArxivTopicQueryError(
-			`No arXiv IDs found in "${query}". The arxiv source only looks up papers by ID; search topics with source semanticscholar or openalex.`,
+			`Nenhum ID do arXiv encontrado em "${query}". A fonte arxiv só aceita consultas por ID. Para buscar por tema, use semanticscholar ou openalex.`,
 			arxivTopicText(parsed.text || stripped),
 		);
 	}
@@ -134,15 +136,13 @@ export async function searchArxiv(params: { query: string }): Promise<Record<str
 	try {
 		xml = await fetchText(url, "application/atom+xml, application/xml;q=0.9, text/xml;q=0.8");
 	} catch (error) {
-		const reason = error instanceof Error && error.name === "AbortError" ? `no answer within ${REQUEST_TIMEOUT_MS / 1000} s` : error instanceof Error ? error.message : String(error);
-		if (error instanceof Error && (error.name === "AbortError" || /request failed: (?:429|5\d\d)\b/.test(error.message))) {
-			throw new ArxivUnavailableError(reason, ids);
-		}
-		throw error;
+		if (!isIndexUnavailable(error)) throw error;
+		const reason = error.name === "AbortError" ? `sem resposta em ${REQUEST_TIMEOUT_MS / 1000} s` : error.message;
+		throw new ArxivUnavailableError(reason, ids);
 	}
 	const entries = listValue(recordValue(xmlParser.parse(xml).feed).entry).map(recordValue);
 	if (entries.length === 1 && stringValue(entries[0]?.id)?.includes("/api/errors")) {
-		throw new Error(`arXiv API error: ${stringValue(entries[0]?.summary) ?? stringValue(entries[0]?.title) ?? "unknown error"}`);
+		throw new Error(`Erro na API do arXiv: ${stringValue(entries[0]?.summary) ?? stringValue(entries[0]?.title) ?? "erro desconhecido"}`);
 	}
 	const byId = new Map<string, Record<string, unknown>>();
 	for (const row of entries.map(parseArxivEntry).filter((item): item is Record<string, unknown> => Boolean(item))) {

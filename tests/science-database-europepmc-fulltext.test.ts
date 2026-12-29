@@ -125,11 +125,11 @@ test("Europe PMC full-text mode fetches OA JATS sections through the database to
 	assert.equal(details.results[0]?.nFigures, 1);
 	assert.equal(details.results[0]?.nTables, 1);
 	assert.equal(details.results[0]?.nReferences, 2);
-	assert.equal(details.results[0]?.contentPolicy, "Returned section snippets are bounded; raw fullTextXML is not included in tool output.");
+	assert.equal(details.results[0]?.contentPolicy, "A ferramenta limita o tamanho dos trechos de cada seção e não inclui o fullTextXML bruto na resposta.");
 	assert.equal(typeof details.results[0]?.rawXmlBytes, "number");
 	assert.equal(requests.length, 2);
-	assert.match(tools.get("feynman_science_database_search")?.promptSnippet ?? "", /full-text sections/);
-	assert.match(tools.get("feynman_science_database_search")?.promptGuidelines?.join("\n") ?? "", /section inventories/);
+	assert.match(tools.get("feynman_science_database_search")?.promptSnippet ?? "", /seções do texto integral/);
+	assert.match(tools.get("feynman_science_database_search")?.promptGuidelines?.join("\n") ?? "", /listas de seções/);
 });
 
 test("Europe PMC full-text mode reports not-open-access records without fetching XML", async () => {

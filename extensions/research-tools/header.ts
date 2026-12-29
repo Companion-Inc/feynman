@@ -10,16 +10,11 @@ import { readPromptSpecs } from "../../metadata/commands.mjs";
 import { APP_ROOT, FEYNMAN_AGENT_LOGO, FEYNMAN_VERSION } from "./shared.js";
 
 type SystemResources = { cpu: string; cores: number; ramTotal: string; ramFree: string; gpu: string | null; docker: boolean };
-const DESC_PREFIXES = ["run a ", "run an ", "set up a ", "build a ", "build the ", "turn ", "design the ", "produce a ", "compare ", "simulate ", "inspect ", "write a ", "plan or execute a ", "prepare a "];
 let cachedResources: SystemResources | null = null;
 
 const formatHeaderPath = (p: string) => { const h = homedir(); return p.startsWith(h) ? `~${p.slice(h.length)}` : p; };
 const truncateVisible = (t: string, max: number) => (visibleWidth(t) <= max ? t : truncateToWidth(t, max, max <= 3 ? "" : "..."));
 const padRight = (t: string, w: number) => { const c = truncateVisible(t, w); return `${c}${" ".repeat(Math.max(0, w - visibleWidth(c)))}`; };
-const shortDescription = (desc: string) => {
-	const prefix = DESC_PREFIXES.find((p) => desc.toLowerCase().startsWith(p));
-	return prefix ? desc.slice(prefix.length) : desc;
-};
 
 function wrapWords(text: string, maxW: number): string[] {
 	const lines: string[] = [];
@@ -37,7 +32,7 @@ function getCurrentModelLabel(ctx: ExtensionContext): string {
 	if (ctx.model) return `${ctx.model.provider}/${ctx.model.id}`;
 	const branch = ctx.sessionManager.getBranch();
 	for (let i = branch.length - 1; i >= 0; i -= 1) if (branch[i]!.type === "model_change") return `${(branch[i] as any).provider}/${(branch[i] as any).modelId}`;
-	return "not set";
+	return "não definido";
 }
 
 function getRecentActivitySummary(ctx: ExtensionContext): string {
@@ -48,10 +43,10 @@ function getRecentActivitySummary(ctx: ExtensionContext): string {
 		const msg = (entry as any).message;
 		const content = msg?.content;
 		const raw = typeof content === "string" ? content : Array.isArray(content)
-			? content.map((it: any) => (it?.type === "text" && typeof it.text === "string" ? it.text : it?.type === "toolCall" ? `[${typeof it.name === "string" ? it.name : "tool"}]` : "")).filter(Boolean).join(" ")
+			? content.map((it: any) => (it?.type === "text" && typeof it.text === "string" ? it.text : it?.type === "toolCall" ? `[${typeof it.name === "string" ? it.name : "ferramenta"}]` : "")).filter(Boolean).join(" ")
 			: "";
 		const text = raw.replace(/\s+/g, " ").trim();
-		if (text) return `${msg.role === "assistant" ? "agent" : msg.role === "user" ? "you" : msg.role}: ${text}`;
+		if (text) return `${msg.role === "assistant" ? "agente" : msg.role === "user" ? "você" : msg.role === "toolResult" ? "resultado" : msg.role}: ${text}`;
 	}
 	return "";
 }
@@ -82,13 +77,17 @@ export function getResearchWorkflows(pi: Pick<ExtensionAPI, "getCommands">, appR
 
 export function installFeynmanHeader(pi: ExtensionAPI, ctx: ExtensionContext, cache: { agentSummaryPromise?: Promise<{ agents: string[]; chains: string[] }> }): void | Promise<void> {
 	if (!ctx.hasUI) return;
+	if (ctx.mode === "tui") {
+		ctx.ui.setWorkingMessage("Processando");
+		ctx.ui.setHiddenThinkingLabel("Pensando...");
+	}
 	cache.agentSummaryPromise ??= buildAgentCatalogSummary();
 	return cache.agentSummaryPromise.then((agentData) => {
 		const resources = detectSystemResources();
 		const workflows = getResearchWorkflows(pi).filter((wf) => wf.name !== "/log");
 		const toolCount = pi.getAllTools().length, commandCount = pi.getCommands().length, agentCount = agentData.agents.length + agentData.chains.length;
 		const activitySnapshot = getRecentActivitySummary(ctx);
-		const sysSummary = [`${resources.cores} cores`, resources.ramTotal, ...(resources.docker ? ["docker"] : [])].join(" · ");
+		const sysSummary = [`${resources.cores} núcleos`, resources.ramTotal, ...(resources.docker ? ["docker"] : [])].join(" · ");
 
 		ctx.ui.setHeader((_tui, theme) => ({
 			render(width: number): string[] {
@@ -119,22 +118,22 @@ export function installFeynmanHeader(pi: ExtensionAPI, ctx: ExtensionContext, ca
 						const wrapped = wrapWords(value, leftValueW);
 						leftLines.push(`${theme.fg("dim", label.padEnd(10))} ${theme.fg(color, wrapped[0]!)}`, ...wrapped.slice(1).map((l) => `${" ".repeat(11)}${theme.fg(color, l)}`));
 					};
-					pushLabeled("model", modelLabel, "text");
-					pushLabeled("directory", dirLabel, "text");
-					pushLabeled("session", sessionId, "dim");
+					pushLabeled("modelo", modelLabel, "text");
+					pushLabeled("pasta", dirLabel, "text");
+					pushLabeled("sessão", sessionId, "dim");
 					leftLines.push("");
-					pushLabeled("system", sysSummary, "dim");
-					leftLines.push("", theme.fg("dim", `${toolCount} tools · ${agentCount} agents`));
-					for (const [heading, items] of [["Agents", agentData.agents], ["Chains", agentData.chains]] as const) {
+					pushLabeled("sistema", sysSummary, "dim");
+					leftLines.push("", ...wrapWords(`${toolCount} ferramentas · ${agentCount} agentes`, leftW).map((l) => theme.fg("dim", l)));
+					for (const [heading, items] of [["Agentes", agentData.agents], ["Sequências", agentData.chains]] as const) {
 						if (items.length) leftLines.push("", theme.fg("accent", theme.bold(heading)), ...wrapWords(items.join(", "), leftW).map((l) => theme.fg("dim", l)));
 					}
 					if (activitySnapshot) {
 						const trimmed = visibleWidth(activitySnapshot) > leftW * 2 ? truncateToWidth(activitySnapshot, leftW * 2, "…") : activitySnapshot;
-						leftLines.push("", theme.fg("accent", theme.bold("Last Activity")), ...wrapWords(trimmed, leftW).map((l) => theme.fg("dim", l)));
+						leftLines.push("", theme.fg("accent", theme.bold("Última atividade")), ...wrapWords(trimmed, leftW).map((l) => theme.fg("dim", l)));
 					}
-					const rightLines: string[] = ["", theme.fg("accent", theme.bold("Research Workflows"))];
+					const rightLines: string[] = ["", theme.fg("accent", theme.bold("Fluxos de pesquisa"))];
 					for (const wf of workflows) {
-						for (const [idx, line] of wrapWords(shortDescription(wf.description), descW).entries()) {
+						for (const [idx, line] of wrapWords(wf.description, descW).entries()) {
 							rightLines.push(`${idx === 0 ? theme.fg("accent", padRight(wf.name, 16)) : " ".repeat(16)} ${theme.fg("dim", line)}`);
 						}
 					}
@@ -145,19 +144,19 @@ export function installFeynmanHeader(pi: ExtensionAPI, ctx: ExtensionContext, ca
 					const valW = Math.max(1, contentW - 11), empty = `${border("│")}${" ".repeat(innerW)}${border("│")}`;
 					push(
 						empty,
-						row(`${theme.fg("dim", "model".padEnd(10))} ${theme.fg("text", truncateVisible(modelLabel, valW))}`),
-						row(`${theme.fg("dim", "directory".padEnd(10))} ${theme.fg("text", truncateVisible(dirLabel, valW))}`),
-						row(`${theme.fg("dim", "session".padEnd(10))} ${theme.fg("dim", truncateVisible(sessionId, valW))}`),
+						row(`${theme.fg("dim", "modelo".padEnd(10))} ${theme.fg("text", truncateVisible(modelLabel, valW))}`),
+						row(`${theme.fg("dim", "pasta".padEnd(10))} ${theme.fg("text", truncateVisible(dirLabel, valW))}`),
+						row(`${theme.fg("dim", "sessão".padEnd(10))} ${theme.fg("dim", truncateVisible(sessionId, valW))}`),
 						row(theme.fg("dim", truncateVisible(sysSummary, contentW))),
-						row(theme.fg("dim", truncateVisible(`${toolCount} tools · ${agentCount} agents · ${commandCount} commands`, contentW))),
-						empty, sep(), row(theme.fg("accent", theme.bold("Research Workflows"))),
+						row(theme.fg("dim", truncateVisible(`${toolCount} ferramentas · ${agentCount} agentes · ${commandCount} comandos`, contentW))),
+						empty, sep(), row(theme.fg("accent", theme.bold("Fluxos de pesquisa"))),
 					);
 					const descW = Math.max(1, contentW - 17);
-					for (const wf of workflows) push(row(`${theme.fg("accent", padRight(wf.name, 16))} ${theme.fg("dim", truncateVisible(shortDescription(wf.description), descW))}`));
+					for (const wf of workflows) push(row(`${theme.fg("accent", padRight(wf.name, 16))} ${theme.fg("dim", truncateVisible(wf.description, descW))}`));
 					if (agentData.agents.length > 0 || agentData.chains.length > 0) {
-						push(sep(), row(theme.fg("accent", theme.bold("Agents & Chains"))));
-						if (agentData.agents.length > 0) push(row(theme.fg("dim", truncateVisible(`agents  ${agentData.agents.join(", ")}`, contentW))));
-						if (agentData.chains.length > 0) push(row(theme.fg("dim", truncateVisible(`chains  ${agentData.chains.join(", ")}`, contentW))));
+						push(sep(), row(theme.fg("accent", theme.bold("Agentes e sequências"))));
+						if (agentData.agents.length > 0) push(row(theme.fg("dim", truncateVisible(`agentes  ${agentData.agents.join(", ")}`, contentW))));
+						if (agentData.chains.length > 0) push(row(theme.fg("dim", truncateVisible(`sequências  ${agentData.chains.join(", ")}`, contentW))));
 					}
 				}
 				push(border(`╰${"─".repeat(innerW)}╯`), "");

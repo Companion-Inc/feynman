@@ -1,6 +1,6 @@
 ---
 name: replication
-description: Plan a replication of a paper, claim, or benchmark, and execute only after an explicit environment choice. Use when the user asks to replicate results, reproduce an experiment, verify a claim empirically, or build a replication package.
+description: Planeja a reprodução de artigos, resultados e testes. Só executa após a escolha explícita do ambiente. Use para reproduzir experimentos, testar afirmações ou preparar um pacote de reprodução.
 ---
 
 # Replication

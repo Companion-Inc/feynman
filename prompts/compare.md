@@ -1,18 +1,19 @@
 ---
-description: Compare multiple sources on a topic and produce a source-grounded matrix of agreements, disagreements, and confidence.
-args: <topic>
+description: Compara as fontes em uma matriz de consensos, divergências e graus de confiança.
+args: <tema>
 section: Research Workflows
 topLevelCli: true
 ---
-Compare sources for: $@
+Compare as fontes sobre $@
 
-Derive a short slug from the comparison topic (lowercase, hyphens, no filler words, ≤5 words). Use this slug for all files in this run.
+Crie um identificador curto para o tema (até cinco palavras em minúsculas, sem termos supérfluos, separadas por hífens). Use o mesmo identificador em todos os arquivos desta execução.
 
-Requirements:
-- Before starting, outline the comparison plan: which sources to compare, which dimensions to evaluate, expected output structure. Write the plan to `outputs/.plans/<slug>.md`. Briefly summarize the plan to the user and continue immediately. Do not ask for confirmation or wait for a proceed response unless the user explicitly requested plan review.
-- Use the `researcher` subagent to gather source material when the comparison set is broad, and the `verifier` subagent to verify sources and add inline citations to the final matrix.
-- Build a comparison matrix covering: source, key claim, evidence type, caveats, confidence.
-- Use a Markdown table for quantitative metrics and Mermaid for method or architecture comparisons when the structure is source-supported.
-- Distinguish agreement, disagreement, and uncertainty clearly.
-- Save exactly one comparison to `outputs/<slug>-comparison.md`.
-- End with a `Sources` section containing direct URLs for every source used.
+## Requisitos
+
+- Antes de começar, indique quais fontes e dimensões comparar e qual será a estrutura do resultado. Salve o plano em `outputs/.plans/<slug>.md`. Resuma o plano para o usuário e prossiga imediatamente. Só aguarde confirmação se o usuário tiver solicitado a revisão prévia do plano.
+- Quando houver muitas fontes, use o subagente `researcher` para reunir o material. Use o `verifier` para conferir as fontes e inserir citações na matriz final.
+- Crie uma matriz com a fonte, a afirmação principal, o tipo de evidência, as ressalvas e o grau de confiança.
+- Use uma tabela Markdown para métricas quantitativas e Mermaid para comparar métodos ou arquiteturas quando as fontes sustentarem a estrutura.
+- Diferencie consenso, divergência e incerteza.
+- Salve uma única comparação em `outputs/<slug>-comparison.md`.
+- Encerre com a seção `Fontes` e inclua links diretos para todas as fontes usadas.

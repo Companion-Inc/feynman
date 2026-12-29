@@ -1,6 +1,6 @@
 ---
 name: session-search
-description: Search prior Feynman session transcripts on disk. Use when the user asks about earlier research sessions, past findings, or wants to resume a prior session.
+description: Busca no histórico local de sessões do Feynman. Use para consultar pesquisas ou resultados anteriores e retomar uma sessão.
 ---
 
 # Session Search

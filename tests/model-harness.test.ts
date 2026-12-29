@@ -110,7 +110,7 @@ test("chooseRecommendedModel prefers the newest OpenAI GPT exposed by Pi", async
 
 	// Pi 1.5.0 catalogs GPT-6.1 tiers; Terra is the standard one.
 	assert.equal(recommendation?.spec, "openai/gpt-6.1-terra");
-	assert.match(recommendation?.reason ?? "", /newest authenticated OpenAI GPT model/);
+	assert.match(recommendation?.reason ?? "", /GPT da OpenAI mais recente com autenticação/);
 });
 
 test("explicit model selection accepts DeepSeek V4 Pro but rejects premium Pro tiers", () => {
@@ -197,15 +197,15 @@ test("common wrong flags and commands name the right one", () => {
 		});
 		return `${result.stdout}\n${result.stderr}`;
 	};
-	assert.match(run(["--setup"]), /Did you mean `feynman setup`\?/);
-	assert.match(run(["--list-models"]), /Did you mean `feynman model list`\?/);
-	assert.match(run(["model", "openai/gpt-6-sol"]), /Did you mean `feynman model set openai\/gpt-6-sol`\?/);
-	assert.match(run(["setup", "model"]), /To choose a model, run `feynman model login` or `feynman model set`\./);
-	assert.doesNotMatch(run(["-p", "hi", "--model", "nope/none"]), /Unknown option '-p'/);
-	assert.match(run(["--json"]), /Did you mean `feynman --mode json`\?/);
-	assert.match(run(["--work-dir", "x"]), /Did you mean `feynman --cwd <dir>`\?/);
-	assert.match(run(["--update"]), /Did you mean `feynman update`\?/);
-	assert.match(run(["model", "setup"]), /To sign in, run `feynman model login`\./);
+	assert.match(run(["--setup"]), /Você quis dizer `feynman setup`\?/);
+	assert.match(run(["--list-models"]), /Você quis dizer `feynman model list`\?/);
+	assert.match(run(["model", "openai/gpt-6-sol"]), /Você quis dizer `feynman model set openai\/gpt-6-sol`\?/);
+	assert.match(run(["setup", "model"]), /Para escolher um modelo, execute `feynman model login` ou `feynman model set`\./);
+	assert.doesNotMatch(run(["-p", "hi", "--model", "nope/none"]), /Opção desconhecida '-p'/);
+	assert.match(run(["--json"]), /Você quis dizer `feynman --mode json`\?/);
+	assert.match(run(["--work-dir", "x"]), /Você quis dizer `feynman --cwd <dir>`\?/);
+	assert.match(run(["--update"]), /Você quis dizer `feynman update`\?/);
+	assert.match(run(["model", "setup"]), /Para entrar, execute `feynman model login`\./);
 	assert.match(run(["-v"]), /^\d+\.\d+\.\d+$/m);
 });
 
@@ -224,8 +224,8 @@ test("unknown CLI flags point users to Feynman help", () => {
 	});
 
 	assert.equal(result.status, 1);
-	assert.match(`${result.stdout}\n${result.stderr}`, /Unknown option '--extensions'/);
-	assert.match(`${result.stdout}\n${result.stderr}`, /Run `feynman help` to see available commands and flags/);
+	assert.match(`${result.stdout}\n${result.stderr}`, /Opção desconhecida '--extensions'/);
+	assert.match(`${result.stdout}\n${result.stderr}`, /Execute `feynman help` para ver os comandos e as opções disponíveis/);
 });
 
 test("packages remove accepts rm and uninstall and skips presets that are not installed", () => {
@@ -242,11 +242,11 @@ test("packages remove accepts rm and uninstall and skips presets that are not in
 	for (const command of ["remove", "rm", "uninstall"]) {
 		const result = run([command, "memory"]);
 		assert.equal(result.status, 0, result.stderr);
-		assert.match(result.stdout, /is not installed/);
+		assert.match(result.stdout, /não está instalado/);
 	}
 	const unknown = run(["prune"]);
 	assert.equal(unknown.status, 1);
-	assert.match(unknown.stderr, /Unknown packages command: prune\nUse: feynman packages list, install <preset>, or remove <preset>\./);
+	assert.match(unknown.stderr, /Comando packages desconhecido: prune\nUse feynman packages list, install <pacote> ou remove <pacote>\./);
 });
 
 test("packages CLI hides removed UI and bulk extras", () => {
@@ -268,8 +268,8 @@ test("packages CLI hides removed UI and bulk extras", () => {
 	assert.equal(listResult.status, 0, listResult.stderr);
 	assert.match(listResult.stdout, /memory/);
 	assert.match(listResult.stdout, /hindsight/);
-	assert.match(listResult.stdout, /Research-session preference and correction memory/);
-	assert.match(listResult.stdout, /Hindsight-backed research continuity memory/);
+	assert.match(listResult.stdout, /Guarda preferências e correções das sessões de pesquisa/);
+	assert.match(listResult.stdout, /Usa o Hindsight para retomar pesquisas anteriores/);
 	assert.doesNotMatch(listResult.stdout, /session-search/);
 	assert.doesNotMatch(listResult.stdout, /Preference and correction memory across sessions|long-term memory for Pi|prior session transcripts/);
 	assert.doesNotMatch(listResult.stdout, /all-extras|generative-ui|pi-generative-ui/);
@@ -283,7 +283,7 @@ test("packages CLI hides removed UI and bulk extras", () => {
 		});
 
 		assert.equal(installResult.status, 1, `${preset} install unexpectedly succeeded`);
-		assert.match(`${installResult.stdout}\n${installResult.stderr}`, new RegExp(`Unknown package preset: ${preset}`));
+		assert.match(`${installResult.stdout}\n${installResult.stderr}`, new RegExp(`Pacote opcional desconhecido: ${preset}`));
 	}
 });
 
@@ -393,7 +393,7 @@ test("setDefaultModelSpec accepts a unique bare model id from authenticated mode
 	};
 	assert.equal(settings.defaultProvider, "openai");
 	assert.equal(settings.defaultModel, openAiModel.id);
-	assert.match(logs.join("\n"), /Research default model set to openai\//);
+	assert.match(logs.join("\n"), /Modelo padrão de pesquisa definido como openai\//);
 });
 
 test("setDefaultModelSpec accepts provider:model syntax for authenticated models", async () => {
@@ -464,16 +464,16 @@ test("setDefaultModelSpec explains why a model spec is unusable", async () => {
 
 		await assert.rejects(
 			setDefaultModelSpec(settingsPath, authPath, "ollama:qwen3:8b"),
-			/ollama\/qwen3:8b has no API key\. .*add "apiKey": "local" to the ollama provider in .*models\.json/,
+			/ollama\/qwen3:8b não tem chave de API\. .*Adicione "apiKey": "local" ao provedor ollama em .*models\.json/,
 		);
 		await assert.rejects(
 			setDefaultModelSpec(settingsPath, authPath, "anthropic/claude-opus-5-5"),
-			/anthropic\/claude-opus-5-5 has no credentials\. Run `feynman model login anthropic` first\./,
+			/anthropic\/claude-opus-5-5 não tem credenciais\. Execute `feynman model login anthropic` primeiro\./,
 		);
 		const partialId = openAiModel.id.slice(0, -2);
 		await assert.rejects(
 			setDefaultModelSpec(settingsPath, authPath, partialId),
-			new RegExp(`Unknown model: ${partialId}\\. Did you mean .*openai/${openAiModel.id}.*\\? Run \`feynman model list\``),
+			new RegExp(`Modelo desconhecido: ${partialId}\\. Você quis dizer .*openai/${openAiModel.id}.*\\? Execute \`feynman model list\``),
 		);
 	});
 });
@@ -509,7 +509,7 @@ test("model help lists model commands, and -h is an alias for --help", () => {
 
 	const unknown = run(["model", "change"]);
 	assert.equal(unknown.status, 1);
-	assert.match(unknown.stderr, /Unknown model command: change\nRun `feynman model help` to see model commands\./);
+	assert.match(unknown.stderr, /Comando model desconhecido: change\nExecute `feynman model help` para ver os comandos de modelo\./);
 
 	const shortHelp = run(["-h"]);
 	assert.equal(shortHelp.status, 0);
@@ -592,7 +592,7 @@ test("buildModelStatusSnapshotFromRecords flags an invalid current model and sug
 
 	assert.equal(snapshot.currentValid, false);
 	assert.equal(snapshot.recommended, "openai/gpt-5.5");
-	assert.ok(snapshot.guidance.some((line) => line.includes("Configured default model is unavailable")));
+	assert.ok(snapshot.guidance.some((line) => line.includes("Modelo padrão configurado indisponível")));
 });
 
 for (const [provider, cred, expected] of [

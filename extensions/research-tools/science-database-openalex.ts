@@ -1,7 +1,7 @@
 import { createRequestPacer } from "./request-pacer.js";
 import {
 	arrayValue, booleanValue, cleanQuery, numberValue, parseDoiQuery, parseKeyValueQuery, parseRetryAfterMs,
-	recordValue, REQUEST_TIMEOUT_MS, safeLimit, SCIENCE_DB_SCHEMA, SCIENCE_DB_USER_AGENT, sleep, stringValue, withTimeout,
+	recordValue, REQUEST_TIMEOUT_MS, safeLimit, SCIENCE_DB_SCHEMA, SCIENCE_DB_USER_AGENT, ScienceDatabaseRequestError, sleep, stringValue, withTimeout,
 } from "./science-database-utils.js";
 
 export type OpenAlexScienceDatabaseSource = "openalex";
@@ -20,11 +20,11 @@ const OPENALEX_DOCS = [
 	"https://developers.openalex.org/api-reference/works",
 	"https://developers.openalex.org/api-entities/works/work-object",
 ];
-export const OPENALEX_API_KEY_HINT = "Get a free OpenAlex API key at https://openalex.org/settings/api and set OPENALEX_API_KEY; anonymous requests share a small daily budget.";
+export const OPENALEX_API_KEY_HINT = "Obtenha uma chave de API gratuita do OpenAlex em https://openalex.org/settings/api e defina OPENALEX_API_KEY. As solicitações anônimas compartilham uma cota diária pequena.";
 const OPENALEX_ENTITY_SEARCH: Record<string, [string, string]> = {
-	works: ["work", "openalex_search_works:<title or topic>"],
-	authors: ["author", "openalex_search_authors:<name>"],
-	sources: ["source", "sources:<name>"],
+	works: ["a obra", "openalex_search_works:<título ou tema>"],
+	authors: ["o autor", "openalex_search_authors:<nome>"],
+	sources: ["a fonte", "sources:<nome>"],
 };
 
 const semanticPacer = createRequestPacer();
@@ -50,10 +50,10 @@ export function openAlexRequestFailure(status: number, statusText: string, snipp
 	const lookup = status === 404 ? url?.pathname.match(/^\/(works|authors|sources)\/([^/]+)$/) : null;
 	const known = lookup ? OPENALEX_ENTITY_SEARCH[lookup[1]!] : undefined;
 	if (lookup && known) {
-		return new Error(`OpenAlex has no ${known[0]} "${decodeURIComponent(lookup[2]!)}". Lookups take an OpenAlex ID or DOI; to find one by name or title, use ${known[1]}.`);
+		return new Error(`O OpenAlex não encontrou ${known[0]} "${decodeURIComponent(lookup[2]!)}". Informe um ID do OpenAlex ou um DOI. Para pesquisar por nome ou título, use ${known[1]}.`);
 	}
 	const hint = !usingApiKey && [401, 403, 429].includes(status) ? ` ${OPENALEX_API_KEY_HINT}` : "";
-	return new Error(`OpenAlex request failed: ${status} ${statusText}. ${snippet}${hint}`);
+	return new ScienceDatabaseRequestError(`Falha na solicitação ao OpenAlex: ${status} ${statusText}. ${snippet}${hint}`, status);
 }
 
 function scrubOpenAlexText(text: string, url: URL): string {
@@ -68,8 +68,8 @@ async function fetchJson(url: URL, allowRetry = true): Promise<FetchResult> {
 	const key = openAlexApiKey();
 	if (key) url.searchParams.set("api_key", key);
 	const auth = key
-		? { credentialStatus: "OPENALEX_API_KEY present", usingApiKey: true }
-		: { credentialStatus: `OPENALEX_API_KEY missing. ${OPENALEX_API_KEY_HINT}`, usingApiKey: false };
+		? { credentialStatus: "OPENALEX_API_KEY configurada", usingApiKey: true }
+		: { credentialStatus: `OPENALEX_API_KEY ausente. ${OPENALEX_API_KEY_HINT}`, usingApiKey: false };
 	const clean = new URL(url.toString());
 	if (clean.searchParams.has("api_key")) clean.searchParams.set("api_key", "[redacted]");
 	const requestOnce = () =>
@@ -155,7 +155,7 @@ function normalizeWork(work: Record<string, unknown>, includeAbstract: boolean, 
 		keywords: displayNames(work.keywords, 8),
 		abstract,
 		abstractLicense: license,
-		abstractPolicy: includeAbstract && !abstract ? "Abstract omitted unless OpenAlex exposes a declared open license and an inverted index." : undefined,
+		abstractPolicy: includeAbstract && !abstract ? "O resumo só é exibido quando o OpenAlex disponibiliza uma licença aberta declarada e um índice invertido." : undefined,
 	};
 	if (!snake) return normalized;
 	const snaked = toSnakeKeys(normalized, SNAKE_WORK_OVERRIDES) as Record<string, unknown>;
@@ -241,11 +241,17 @@ function buildWorkFilters(flags: Record<string, string>, exact: boolean): string
 	return filters;
 }
 
+export class OpenAlexDoiNotFoundError extends Error {
+	constructor(readonly doi: string) {
+		super(`O OpenAlex não encontrou nenhuma obra com o DOI ${doi}.`);
+	}
+}
+
 async function resolveDoiWork(doiWorkId: string): Promise<ResolvedWork> {
 	const doi = doiWorkId.replace(/^doi:/i, "");
 	const result = await fetchJson(endpointPath("/works", { filter: `doi:${doi}`, sort: "cited_by_count:desc", "per-page": "20" }));
 	const rows = arrayValue(recordValue(result.payload).results).map(recordValue).sort((a, b) => (numberValue(b.cited_by_count) ?? 0) - (numberValue(a.cited_by_count) ?? 0));
-	if (!rows.length) throw new Error(`OpenAlex has no work for doi:${doi}`);
+	if (!rows.length) throw new OpenAlexDoiNotFoundError(doi);
 	const claimants = rows.map((w) => ({ openalexId: shortOpenAlexId(w.id), title: stringValue(w.title) ?? stringValue(w.display_name), publicationYear: numberValue(w.publication_year), citedByCount: numberValue(w.cited_by_count), isRetracted: w.is_retracted === true }));
 	const workId = shortOpenAlexId(rows[0]?.id) ?? doiWorkId;
 	return {
@@ -253,7 +259,7 @@ async function resolveDoiWork(doiWorkId: string): Promise<ResolvedWork> {
 		credentialStatus: result.credentialStatus,
 		endpoints: [result.endpoint],
 		payload: rows[0] ?? {},
-		resolutionNote: claimants.length > 1 ? `${claimants.length} OpenAlex works claim doi:${doi}; selected the most-cited claimant ${workId}.` : undefined,
+		resolutionNote: claimants.length > 1 ? `O OpenAlex associa ${claimants.length} obras ao doi:${doi}. A obra selecionada foi a mais citada (${workId}).` : undefined,
 		workId,
 	};
 }
@@ -316,7 +322,7 @@ async function searchExactOpenAlex(query: string, defaultLimit?: number): Promis
 	if (name === "openalex_search_works") {
 		const maxRecords = exactLimit(50);
 		const filters = buildWorkFilters(parsed.flags, true);
-		if (!parsed.text && !filters.length) throw new Error("openalex_search_works requires a query, venue, year, type, or open-access filter.");
+		if (!parsed.text && !filters.length) throw new Error("openalex_search_works exige uma consulta ou um filtro por veículo de publicação, ano, tipo ou acesso aberto.");
 		const res = await fetchEntityList(
 			"/works",
 			{ search: parsed.text || undefined, filter: filters.length ? filters.join(",") : undefined, sort: sortParam(parsed.flags.sort ?? "relevance", Boolean(parsed.text)), "per-page": String(Math.min(maxRecords, 200)) },
@@ -342,7 +348,7 @@ async function searchExactOpenAlex(query: string, defaultLimit?: number): Promis
 		return withMeta({ ...doiMeta(resolved, true), ...record, results: [record] }, name, query, resolved.endpoints, resolved.credentialStatus);
 	}
 	if (name === "openalex_citations") {
-		if (!parsed.text) throw new Error("openalex_citations requires an OpenAlex work id or DOI.");
+		if (!parsed.text) throw new Error("openalex_citations exige o ID de uma obra no OpenAlex ou um DOI.");
 		const resolved = await fetchWorkById(parsed.text);
 		const maxRecords = exactLimit(50);
 		const res = await fetchEntityList(
@@ -355,20 +361,20 @@ async function searchExactOpenAlex(query: string, defaultLimit?: number): Promis
 		return withMeta({ ...doiMeta(resolved, true), ...paged(res.total, res.rows) }, name, query, [...resolved.endpoints, res.endpoint], res.credentialStatus);
 	}
 	if (name === "openalex_references") {
-		if (!parsed.text) throw new Error("openalex_references requires an OpenAlex work id or DOI.");
+		if (!parsed.text) throw new Error("openalex_references exige o ID de uma obra no OpenAlex ou um DOI.");
 		const resolved = await fetchWorkById(parsed.text);
 		const h = await hydrateReferences(resolved, exactLimit(100), true);
 		return withMeta({ ...doiMeta(resolved, true), n_references: h.referenceIds.length, n_records_returned: h.rows.length, records_truncated: h.referenceIds.length > h.selectedCount, references_not_hydrated: h.notHydrated, reference_ids: h.referenceIds, records: h.rows }, name, query, h.endpoints, h.credentialStatus);
 	}
 	if (name === "openalex_search_authors") {
-		if (!parsed.text) throw new Error("openalex_search_authors requires a name query.");
+		if (!parsed.text) throw new Error("openalex_search_authors exige um nome para pesquisa.");
 		const maxRecords = exactLimit(25);
 		const res = await fetchEntityList("/authors", { search: parsed.text, "per-page": String(Math.min(maxRecords, 200)) }, (row) => normalizeAuthor(row, true), maxRecords, false);
 		return withMeta({ search: parsed.text, ...paged(res.total, res.rows) }, name, query, [res.endpoint], res.credentialStatus);
 	}
 	if (name === "openalex_get_author") {
 		const id = normalizeEntityId(parsed.text, "A");
-		if (!id) throw new Error("openalex_get_author requires an author id or ORCID.");
+		if (!id) throw new Error("openalex_get_author exige o ID do autor ou um ORCID.");
 		const worksSample = safeLimit(numberValue(parsed.flags.works_sample), 10, MAX_EXACT_RECORDS);
 		const result = await fetchJson(endpointPath(`/authors/${encodeURIComponent(id)}`), false);
 		const rawAuthor = recordValue(result.payload);
@@ -376,7 +382,7 @@ async function searchExactOpenAlex(query: string, defaultLimit?: number): Promis
 		const author = normalizeAuthor(rawAuthor, true);
 		return withMeta({ ...author, counts_by_year: arrayValue(rawAuthor.counts_by_year).slice(0, 12), top_works_total: works.total, top_works: works.rows, results: [{ ...author, top_works: works.rows }] }, name, query, [result.endpoint, works.endpoint], works.credentialStatus);
 	}
-	if (!parsed.text) throw new Error("openalex_venue_info requires a source id, ISSN, or venue name.");
+	if (!parsed.text) throw new Error("openalex_venue_info exige o ID da fonte, o ISSN ou o nome do veículo de publicação.");
 	if (/^S\d+$/i.test(parsed.text) || /^https?:\/\/openalex\.org\/S\d+$/i.test(parsed.text) || /^(?:issn:)?\d{4}-\d{3}[\dXx]$/.test(parsed.text)) {
 		const result = await fetchJson(endpointPath(`/sources/${encodeURIComponent(normalizeEntityId(parsed.text, "S"))}`), false);
 		const row = normalizeSource(recordValue(result.payload), true);
@@ -395,7 +401,7 @@ export async function searchOpenAlex(params: SearchParams): Promise<Record<strin
 
 	if (/^rate-limit$/i.test(query)) {
 		if (!openAlexApiKey()) {
-			return withMeta({ error: "openalex_key_required", message: `Set OPENALEX_API_KEY to check OpenAlex rate-limit and usage status. ${OPENALEX_API_KEY_HINT}`, totalCount: 0, returned: 0, results: [], anonymousBudgetWarning: "OpenAlex rate-limit diagnostics require OPENALEX_API_KEY." }, "rate-limit", query, [], `OPENALEX_API_KEY missing. ${OPENALEX_API_KEY_HINT}`);
+			return withMeta({ error: "openalex_key_required", message: `Defina OPENALEX_API_KEY para consultar os limites de solicitações e o uso do OpenAlex. ${OPENALEX_API_KEY_HINT}`, totalCount: 0, returned: 0, results: [], anonymousBudgetWarning: "O diagnóstico dos limites de solicitações do OpenAlex exige OPENALEX_API_KEY." }, "rate-limit", query, [], `OPENALEX_API_KEY ausente. ${OPENALEX_API_KEY_HINT}`);
 		}
 		const result = await fetchJson(endpointPath("/rate-limit"));
 		return withMeta({ totalCount: 1, returned: 1, results: [recordValue(result.payload)] }, "rate-limit", query, [result.endpoint], result.credentialStatus);
@@ -445,8 +451,8 @@ export async function searchOpenAlex(params: SearchParams): Promise<Record<strin
 	const semantic = /^semantic(?::|\s+)/i.test(query);
 	const parsed = parseKeyValueQuery(stripModePrefix(query, semantic ? /^semantic(?::|\s+)/i : /^search(?::|\s+)/i));
 	const filters = buildWorkFilters(parsed.flags, false);
-	if (semantic && !parsed.text) throw new Error("OpenAlex semantic search requires query text.");
-	if (!parsed.text && !filters.length) throw new Error("OpenAlex work search requires text or filters.");
+	if (semantic && !parsed.text) throw new Error("Informe o texto da consulta para a busca semântica do OpenAlex.");
+	if (!parsed.text && !filters.length) throw new Error("Informe um texto ou filtros para buscar obras no OpenAlex.");
 	const res = await fetchEntityList(
 		"/works",
 		{ [semantic ? "search.semantic" : "search"]: parsed.text || undefined, filter: filters.length ? filters.join(",") : undefined, sort: semantic ? undefined : sortParam(parsed.flags.sort ?? "relevance", Boolean(parsed.text)), "per-page": String(limit) },

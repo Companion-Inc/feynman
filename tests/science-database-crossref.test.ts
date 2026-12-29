@@ -82,7 +82,7 @@ test("corrected papers and retraction notices are not marked retracted", async (
 test("a DOI that Crossref does not hold returns a note, not an error", async () => {
 	const { details } = await crossref("10.48550/arXiv.1706.03762", () => new Response("Resource not found.", { status: 404 }));
 	assert.equal(details.returned, 0);
-	assert.match(details.note ?? "", /arxiv or openalex/);
+	assert.match(details.note ?? "", /arxiv ou openalex/);
 });
 
 test("a rate-limited Crossref DOI lookup retries once", async () => {

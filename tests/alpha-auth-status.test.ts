@@ -55,7 +55,7 @@ test("alpha auth status requires a live user subject", async () => {
 				headers: { "content-type": "application/json" },
 			}),
 		}),
-		/no user subject/,
+		/não retornou o identificador do usuário/,
 	);
 });
 

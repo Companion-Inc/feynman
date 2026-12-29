@@ -1,14 +1,15 @@
 ---
-description: Write a durable session log with completed work, findings, open questions, and next steps.
+description: Registra o trabalho da sessão, os resultados, as questões em aberto e os próximos passos.
 section: Project & Session
 topLevelCli: true
 ---
-Write a session log for the current research work.
+Registre a sessão atual de pesquisa.
 
-Requirements:
-- Summarize what was done in this session.
-- Capture the strongest findings or decisions.
-- List open questions, unresolved risks, and concrete next steps.
-- Reference any important artifacts written to `notes/`, `outputs/`, `experiments/`, or `papers/`.
-- If any external claims matter, include direct source URLs.
-- Save the log to `notes/` as markdown with a date-oriented filename.
+## Requisitos
+
+- Resuma o trabalho realizado nesta sessão.
+- Destaque os principais resultados ou decisões.
+- Liste as questões em aberto, os riscos pendentes e os próximos passos concretos.
+- Indique os arquivos importantes salvos em `notes/`, `outputs/`, `experiments/` ou `papers/`.
+- Para afirmações externas relevantes, inclua links diretos para as fontes.
+- Salve o registro em Markdown na pasta `notes/` com um nome baseado na data.

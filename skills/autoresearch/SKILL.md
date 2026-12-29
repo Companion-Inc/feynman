@@ -1,6 +1,6 @@
 ---
 name: autoresearch
-description: Bounded research experiment loop that tries hypotheses, measures benchmark evidence, keeps what works, and records what fails. Use when the user asks to optimize a research metric, run an experiment loop, improve model/retrieval/evaluation performance iteratively, or benchmark a research hypothesis.
+description: Testa hipóteses em ciclos limitados de experimentos e registra o que funcionou e o que falhou. Use para otimizar métricas de pesquisa ou melhorar o desempenho de modelos, buscas ou avaliações.
 ---
 
 # Autoresearch

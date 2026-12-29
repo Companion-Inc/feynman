@@ -10,7 +10,7 @@ export type PreviewSetupResult =
 export function setupPreviewDependencies(): PreviewSetupResult {
 	const pandocPath = resolveExecutable("pandoc", PANDOC_FALLBACK_PATHS);
 	if (pandocPath) {
-		return { status: "ready", message: `pandoc already installed at ${pandocPath}` };
+		return { status: "ready", message: `Pandoc já instalado em ${pandocPath}` };
 	}
 
 	if (process.platform === "darwin") {
@@ -18,9 +18,9 @@ export function setupPreviewDependencies(): PreviewSetupResult {
 		if (brewPath) {
 			const result = spawnSync(brewPath, ["install", "pandoc"], { stdio: "inherit" });
 			if (result.status !== 0) {
-				throw new Error("Failed to install pandoc via Homebrew.");
+				throw new Error("Falha ao instalar o Pandoc pelo Homebrew.");
 			}
-			return { status: "installed", message: "Preview dependency installed: pandoc" };
+			return { status: "installed", message: "Dependência de pré-visualização instalada: Pandoc" };
 		}
 	}
 
@@ -29,7 +29,7 @@ export function setupPreviewDependencies(): PreviewSetupResult {
 		if (wingetPath) {
 			const result = spawnSync(wingetPath, ["install", "--id", "JohnMacFarlane.Pandoc", "-e"], { stdio: "inherit" });
 			if (result.status === 0) {
-				return { status: "installed", message: "Preview dependency installed: pandoc (via winget)" };
+				return { status: "installed", message: "Dependência de pré-visualização instalada: Pandoc (via winget)" };
 			}
 		}
 	}
@@ -39,13 +39,13 @@ export function setupPreviewDependencies(): PreviewSetupResult {
 		if (aptPath) {
 			const result = spawnSync(aptPath, ["install", "-y", "pandoc"], { stdio: "inherit" });
 			if (result.status === 0) {
-				return { status: "installed", message: "Preview dependency installed: pandoc (via apt)" };
+				return { status: "installed", message: "Dependência de pré-visualização instalada: Pandoc (via apt)" };
 			}
 		}
 	}
 
 	return {
 		status: "manual",
-		message: "pandoc is required for preview support. Install it manually and rerun `feynman --doctor`.",
+		message: "A pré-visualização exige o Pandoc. Instale-o manualmente e execute `feynman --doctor` novamente.",
 	};
 }

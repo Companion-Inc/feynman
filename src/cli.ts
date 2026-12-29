@@ -56,15 +56,15 @@ const printHelpLine = (usage: string, description: string) =>
 
 function printHelp(appRoot: string): void {
 	const workflows = readPromptSpecs(appRoot).filter((c) => c.section === "Research Workflows" && c.topLevelCli);
-	printAsciiHeader(["The open source AI research agent.", "Use `feynman setup` first if this is a new machine."]);
-	printSection("Commands");
+	printAsciiHeader(["O agente de pesquisa com IA de código aberto.", "No primeiro uso, execute `feynman setup`."]);
+	printSection("Comandos");
 	for (const section of cliCommandSections) for (const c of section.commands) printHelpLine(c.usage, c.description);
-	printSection("Research Workflows");
+	printSection("Fluxos de pesquisa");
 	for (const c of workflows) printHelpLine(formatCliWorkflowUsage(c), c.description);
-	printSection("Options");
+	printSection("Opções");
 	for (const f of legacyFlags) printHelpLine(f.usage, f.description);
-	printSection("REPL");
-	printInfo("Inside the REPL, slash workflows come from the live prompt-template and extension command set.");
+	printSection("Modo interativo");
+	printInfo("Digite /help para ver os comandos e fluxos de pesquisa disponíveis na sessão.");
 }
 
 export function resolveBundledAlphaCliPath(appRoot: string): string {
@@ -74,7 +74,7 @@ export function resolveBundledAlphaCliPath(appRoot: string): string {
 	} catch {}
 	const candidates = [resolvedPackageAlpha, resolve(appRoot, "node_modules", "@companion-ai", "alpha-hub", "bin", "alpha")].filter((c): c is string => Boolean(c));
 	const found = candidates.find((c) => existsSync(c));
-	if (!found) throw new Error(`Bundled alphaXiv CLI not found. Checked: ${candidates.join(", ")}`);
+	if (!found) throw new Error(`O cliente alphaXiv incluído no Feynman não foi encontrado. Caminhos verificados: ${candidates.join(", ")}`);
 	return found;
 }
 
@@ -99,7 +99,7 @@ export async function runBundledAlphaCli(appRoot: string, args: string[], option
 		child.on("exit", (code, signal) => {
 			if (signal) {
 				process.exitCode = 1;
-				console.error(`feynman alpha terminated because the alpha child exited with ${signal}.`);
+				console.error(`O comando feynman alpha foi encerrado porque o processo alpha recebeu o sinal ${signal}.`);
 			} else process.exitCode = code ?? 0;
 			done();
 		});
@@ -110,23 +110,23 @@ async function handleAlphaCommand(action: string | undefined): Promise<void> {
 	if (action === "login") {
 		const userInfo = (await loginAlpha()).userInfo as { name?: unknown } | undefined;
 		const name = typeof userInfo?.name === "string" ? userInfo.name : getAlphaUserName();
-		return console.log(name ? `alphaXiv login complete: ${name}` : "alphaXiv login complete");
+		return console.log(name ? `Login no alphaXiv concluído: ${name}` : "Login no alphaXiv concluído");
 	}
 	if (action === "logout") {
 		logoutAlpha();
-		return console.log("alphaXiv auth cleared");
+		return console.log("Credenciais do alphaXiv removidas");
 	}
 	if (!action || action === "status") {
 		const status = await verifyAlphaAuthStatus({ getValidToken: getValidAlphaToken });
 		if (status.authenticated) {
 			const name = status.name ?? getAlphaUserName();
-			return console.log(name ? `alphaXiv logged in as ${name}` : "alphaXiv logged in");
+			return console.log(name ? `Sessão ativa no alphaXiv como ${name}` : "Sessão ativa no alphaXiv");
 		}
-		console.log("alphaXiv not logged in");
+		console.log("Nenhuma sessão ativa no alphaXiv");
 		process.exitCode = 1;
 		return;
 	}
-	throw new Error(`Unknown alpha command: ${action}`);
+	throw new Error(`Comando alpha desconhecido: ${action}`);
 }
 
 async function handleModelCommand(sub: string | undefined, args: string[], settingsPath: string, authPath: string): Promise<void> {
@@ -136,27 +136,27 @@ async function handleModelCommand(sub: string | undefined, args: string[], setti
 	if (sub === "set") {
 		if (args[0]) return setDefaultModelSpec(settingsPath, authPath, args[0]);
 		if (process.stdin.isTTY && process.stdout.isTTY) return selectDefaultModel(settingsPath, authPath);
-		throw new Error("Usage: feynman model set <provider/model|provider:model>");
+		throw new Error("Uso: feynman model set <provedor/modelo|provedor:modelo>");
 	}
 	if (sub === "tier") {
 		const req = args[0];
-		if (!req) return console.log(getConfiguredServiceTier(settingsPath) ?? "not set");
+		if (!req) return console.log(getConfiguredServiceTier(settingsPath) ?? "não definido");
 		if (req === "unset" || req === "clear" || req === "off") {
 			setConfiguredServiceTier(settingsPath, undefined);
-			return console.log("Cleared service tier override");
+			return console.log("Configuração do nível de serviço removida");
 		}
 		const tier = normalizeServiceTier(req);
-		if (!tier) throw new Error("Usage: feynman model tier <auto|default|flex|priority|standard_only|unset>");
+		if (!tier) throw new Error("Uso: feynman model tier <auto|default|flex|priority|standard_only|unset>");
 		setConfiguredServiceTier(settingsPath, tier);
-		return console.log(`Service tier set to ${tier}`);
+		return console.log(`Nível de serviço definido como ${tier}`);
 	}
 	if (sub === "help") {
-		printSection("Model Management");
-		for (const c of cliCommandSections.find((s) => s.title === "Model Management")?.commands ?? []) printHelpLine(c.usage, c.description);
+		printSection("Modelos");
+		for (const c of cliCommandSections.find((s) => s.title === "Modelos")?.commands ?? []) printHelpLine(c.usage, c.description);
 		return;
 	}
-	const hint = /[/:]/.test(sub) ? `Did you mean \`feynman model set ${sub}\`? ` : sub === "setup" ? "To sign in, run `feynman model login`. " : "";
-	throw new Error(`Unknown model command: ${sub}\n${hint}Run \`feynman model help\` to see model commands.`);
+	const hint = /[/:]/.test(sub) ? `Você quis dizer \`feynman model set ${sub}\`? ` : sub === "setup" ? "Para entrar, execute `feynman model login`. " : "";
+	throw new Error(`Comando model desconhecido: ${sub}\n${hint}Execute \`feynman model help\` para ver os comandos de modelo.`);
 }
 
 async function handleUpdateCommand(piOptions: PiRuntimeOptions, feynmanVersion: string | undefined, source?: string): Promise<void> {
@@ -178,25 +178,25 @@ async function handlePackagesCommand(sub: string | undefined, args: string[], pi
 	const presets = listOptionalPackagePresets();
 	const presetNames = presets.map((p) => p.name).join("|");
 	if (!sub || sub === "list") {
-		printPanel("Feynman Packages", ["Core packages ship with Feynman and update with it."]);
-		printSection("Core");
+		printPanel("Pacotes do Feynman", ["O Feynman inclui e atualiza os pacotes principais."]);
+		printSection("Principais");
 		for (const name of BUNDLED_PI_PACKAGES) printInfo(name);
-		printSection("Optional");
-		for (const p of presets) printInfo(`${p.name}${configured.has(p.source) ? " (installed)" : ""}  ${p.description}`);
-		return printInfo(`Install with: feynman packages install <${presetNames}>`);
+		printSection("Opcionais");
+		for (const p of presets) printInfo(`${p.name}${configured.has(p.source) ? " (instalado)" : ""}  ${p.description}`);
+		return printInfo(`Para instalar, execute feynman packages install <${presetNames}>`);
 	}
 	const remove = sub === "remove" || sub === "rm" || sub === "uninstall";
-	if (sub !== "install" && !remove) throw new Error(`Unknown packages command: ${sub}\nUse: feynman packages list, install <preset>, or remove <preset>.`);
-	if (!args[0]) throw new Error(`Usage: feynman packages ${remove ? "remove" : "install"} <${presetNames}>`);
+	if (sub !== "install" && !remove) throw new Error(`Comando packages desconhecido: ${sub}\nUse feynman packages list, install <pacote> ou remove <pacote>.`);
+	if (!args[0]) throw new Error(`Uso: feynman packages ${remove ? "remove" : "install"} <${presetNames}>`);
 	const presetName = normalizeOptionalPackagePresetName(args[0]);
-	if (!presetName) throw new Error(`Unknown package preset: ${args[0]}`);
+	if (!presetName) throw new Error(`Pacote opcional desconhecido: ${args[0]}`);
 	const source = resolvePackageSource(presetName);
 	if (remove) {
-		if (!configured.has(source)) return console.log(`${source} is not installed`);
+		if (!configured.has(source)) return console.log(`${source} não está instalado`);
 		process.exitCode = await removePiPackage(piOptions, source);
 		return;
 	}
-	if (configured.has(source)) return console.log(`${source} already installed`);
+	if (configured.has(source)) return console.log(`${source} já está instalado`);
 	process.exitCode = await installPiPackage(piOptions, source);
 }
 
@@ -214,7 +214,7 @@ export function resolvePiPromptOptions(command: string | undefined, rest: string
 }
 
 export const buildLocalModelWorkflowNotice = (modelSpec: string, workflowName: string): string =>
-	`Warning: ${modelSpec} is a local provider. Small local models often ignore /${workflowName}'s multi-step workflow and return a chat-only reply with no files under outputs/. Use a stronger approved research model with \`feynman model set <provider/model>\` if this run produces no artifacts.`;
+	`Atenção! ${modelSpec} é um modelo local. Modelos locais pequenos costumam ignorar as etapas de /${workflowName} e responder só na conversa. Se nenhum arquivo for gerado em outputs/, escolha um modelo de pesquisa aprovado mais potente com \`feynman model set <provedor/modelo>\`.`;
 
 export function appendWorkflowFlagPositionals(command: string | undefined, rest: string[], values: Record<string, string | boolean | undefined>): string[] {
 	if (command !== "summarize") return rest;
@@ -282,17 +282,27 @@ async function runMain(appRoot: string, feynmanVersion: string | undefined): Pro
 
 	let parsedArgs;
 	try { parsedArgs = parseArgs({ args: rawArgs, allowPositionals: true, options: CLI_OPTIONS }); } catch (error) {
-		if (error && typeof error === "object" && "code" in error && error.code === "ERR_PARSE_ARGS_UNKNOWN_OPTION") {
-			const message = error instanceof Error ? error.message : String(error);
-			const hint = UNKNOWN_OPTION_HINTS[/Unknown option '([^']+)'/.exec(message)?.[1] ?? ""];
-			throw new Error(`${message}\n${hint ? `Did you mean \`${hint}\`? ` : ""}Run \`feynman help\` to see available commands and flags.`);
+		if (!(error instanceof Error) || !("code" in error)) throw error;
+		const option = /^(?:Unknown option|Option) '([^']+)'/.exec(error.message)?.[1];
+		if (option && error.code === "ERR_PARSE_ARGS_UNKNOWN_OPTION") {
+			const hint = UNKNOWN_OPTION_HINTS[option];
+			const suggestion = hint ? `Você quis dizer \`${hint}\`?` : "Se a mensagem começar com hífen, coloque -- antes dela.";
+			throw new Error(`Opção desconhecida '${option}'. ${suggestion}\nExecute \`feynman help\` para ver os comandos e as opções disponíveis.`);
+		}
+		if (option && error.code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE") {
+			if (error.message.includes("does not take an argument")) throw new Error(`A opção ${option} não aceita valores.`);
+			if (error.message.includes("ambiguous")) {
+				const example = option.startsWith("--") ? `${option}=-valor` : `${option}-valor`;
+				throw new Error(`Informe um valor para ${option}. Se começar com hífen, use ${example}.`);
+			}
+			throw new Error(`Informe um valor para a opção ${option.replace(" <value>", "")}.`);
 		}
 		throw error;
 	}
 	const { values, positionals } = parsedArgs;
 	if (values.help) return printHelp(appRoot);
 	if (values.version) {
-		if (!feynmanVersion) throw new Error("Unable to determine the installed Feynman version.");
+		if (!feynmanVersion) throw new Error("Não foi possível identificar a versão instalada do Feynman.");
 		return console.log(feynmanVersion);
 	}
 
@@ -313,14 +323,14 @@ async function runMain(appRoot: string, feynmanVersion: string | undefined): Pro
 
 	const [command, ...rest] = positionals;
 	if (command && REMOVED_COMMANDS.has(command)) {
-		console.error(`\`feynman ${command}\` was removed after 0.3.49. Install @companion-ai/feynman@0.3.49 to keep it.`);
+		console.error(`\`feynman ${command}\` foi removido após a versão 0.3.49. Para continuar usando esse comando, instale @companion-ai/feynman@0.3.49.`);
 		process.exitCode = 1;
 		return;
 	}
 	if (command === "help") return printHelp(appRoot);
 	if (command === "setup") {
 		if (rest[0] === "preview") return console.log(setupPreviewDependencies().message);
-		if (rest[0]) throw new Error(`Unknown setup command: ${rest[0]}${rest[0] === "model" ? "\nTo choose a model, run `feynman model login` or `feynman model set`." : ""}`);
+		if (rest[0]) throw new Error(`Comando setup desconhecido: ${rest[0]}${rest[0] === "model" ? "\nPara escolher um modelo, execute `feynman model login` ou `feynman model set`." : ""}`);
 		return runSetup({ ...doctorOptions, bundledSettingsPath, defaultThinkingLevel });
 	}
 	if (command === "doctor") return runDoctor(doctorOptions);
@@ -331,7 +341,7 @@ async function runMain(appRoot: string, feynmanVersion: string | undefined): Pro
 		if (!sub || sub === "status") return printSearchStatus();
 		if (sub === "set") { if (!searchArgs[0]) throw new Error(searchSetUsage()); return setSearchProvider(searchArgs[0], searchArgs[1]); }
 		if (sub === "clear") return clearSearchConfig();
-		throw new Error(`Unknown search command: ${sub}`);
+		throw new Error(`Comando search desconhecido: ${sub}`);
 	}
 	if (command === "packages") return handlePackagesCommand(rest[0], rest.slice(1), piOptions);
 	if (command === "update") return handleUpdateCommand(piOptions, feynmanVersion, rest[0]);
@@ -342,14 +352,14 @@ async function runMain(appRoot: string, feynmanVersion: string | undefined): Pro
 	const rawServiceTier = values["service-tier"] ?? process.env.FEYNMAN_SERVICE_TIER;
 	const explicitServiceTier = normalizeServiceTier(rawServiceTier);
 	const mode = values.mode;
-	if (mode !== undefined && mode !== "text" && mode !== "json" && mode !== "rpc") throw new Error("Unknown mode. Use text, json, or rpc.");
-	if (rawServiceTier && !explicitServiceTier) throw new Error("Unknown service tier. Use auto, default, flex, priority, or standard_only.");
+	if (mode !== undefined && mode !== "text" && mode !== "json" && mode !== "rpc") throw new Error("Modo desconhecido. Use text, json ou rpc.");
+	if (rawServiceTier && !explicitServiceTier) throw new Error("Nível de serviço desconhecido. Use auto, default, flex, priority ou standard_only.");
 	if (explicitServiceTier) process.env.FEYNMAN_SERVICE_TIER = explicitServiceTier;
 	if (requestedExplicitModelSpec) {
-		if (isProClassModelSpec(requestedExplicitModelSpec)) throw new Error(`Pro-class model disabled: ${requestedExplicitModelSpec}. Choose an approved research model.`);
+		if (isProClassModelSpec(requestedExplicitModelSpec)) throw new Error(`Modelo da categoria Pro desativado: ${requestedExplicitModelSpec}. Escolha um modelo de pesquisa aprovado.`);
 		const canonical = resolveExplicitModelSpec(requestedExplicitModelSpec, await createModelRuntime(feynmanAuthPath));
-		if (!canonical) throw new Error(`Unknown model: ${requestedExplicitModelSpec}. Run \`feynman model list\` to see available models.`);
-		if (isProClassModelSpec(canonical.replace(/:(off|minimal|low|medium|high|xhigh|max)$/, ""))) throw new Error(`Pro-class model disabled: ${canonical}. Choose an approved research model.`);
+		if (!canonical) throw new Error(`Modelo desconhecido: ${requestedExplicitModelSpec}. Execute \`feynman model list\` para ver os modelos disponíveis.`);
+		if (isProClassModelSpec(canonical.replace(/:(off|minimal|low|medium|high|xhigh|max)$/, ""))) throw new Error(`Modelo da categoria Pro desativado: ${canonical}. Escolha um modelo de pesquisa aprovado.`);
 		explicitModelSpec = canonical;
 	}
 

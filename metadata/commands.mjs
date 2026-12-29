@@ -35,147 +35,153 @@ export function readPromptSpecs(appRoot) {
 }
 
 export const extensionCommandSpecs = [
-	{ name: "help", args: "", section: "Project & Session", description: "Show grouped Feynman commands and prefill the editor with a selected command.", publicDocs: true },
-	{ name: "init", args: "", section: "Project & Session", description: "Bootstrap AGENTS.md and session-log folders for a research project.", publicDocs: true },
-	{ name: "outputs", args: "", section: "Project & Session", description: "Browse all research artifacts (papers, outputs, experiments, notes).", publicDocs: true },
-	{ name: "service-tier", args: "", section: "Project & Session", description: "View or set the provider service tier override for supported models.", publicDocs: true },
-	{ name: "tools", args: "", section: "Project & Session", description: "Browse public research tools with their source and parameter summary.", publicDocs: true },
+	{ name: "help", args: "", section: "Project & Session", description: "Mostra os comandos por grupo e insere o comando escolhido no editor.", publicDocs: true },
+	{ name: "init", args: "", section: "Project & Session", description: "Cria o AGENTS.md e as pastas de registro das sessões do projeto.", publicDocs: true },
+	{ name: "outputs", args: "", section: "Project & Session", description: "Lista os artigos, resultados, experimentos e anotações da pesquisa.", publicDocs: true },
+	{ name: "service-tier", args: "", section: "Project & Session", description: "Consulta ou define o nível de serviço nos modelos compatíveis.", publicDocs: true },
+	{ name: "tools", args: "", section: "Project & Session", description: "Mostra as ferramentas de pesquisa, suas origens e seus parâmetros.", publicDocs: true },
 ];
 
 export const livePackageCommandGroups = [
 	{
-		title: "Agents & Delegation",
+		title: "Agentes e delegação",
 		commands: [
-			{ name: "subagents", usage: "/subagents" },
-			{ name: "run", usage: "/run <agent> [task] [--bg] [--fork]" },
+			{ name: "subagents", usage: "/subagents", description: "Gerencia os subagentes." },
+			{ name: "run", usage: "/run <agente> [tarefa] [--bg] [--fork]", description: "Executa uma tarefa com o agente indicado." },
 		],
 	},
 	{
-		title: "Live Package Commands",
+		title: "Comandos dos pacotes",
 		commands: [
-			{ name: "search", usage: "/search" },
-			{ name: "websearch", usage: "/websearch" },
-			{ name: "curator", usage: "/curator" },
-			{ name: "hotkeys", usage: "/hotkeys" },
-			{ name: "new", usage: "/new" },
-			{ name: "quit", usage: "/quit" },
-			{ name: "exit", usage: "/exit" },
+			{ name: "search", usage: "/search", description: "Consulta os resultados de buscas salvas." },
+			{ name: "websearch", usage: "/websearch", description: "Abre a seleção de resultados de busca na web." },
+			{ name: "curator", usage: "/curator", description: "Ativa ou configura a seleção de resultados." },
+			{ name: "hotkeys", usage: "/hotkeys", description: "Mostra os atalhos de teclado." },
+			{ name: "new", usage: "/new", description: "Inicia uma nova sessão." },
+			{ name: "quit", usage: "/quit", description: "Encerra a sessão interativa." },
+			{ name: "exit", usage: "/exit", description: "Encerra a sessão interativa." },
 		],
 	},
 ];
 
 export const livePackageToolGroups = [
 	{
-		title: "Web & Source Retrieval",
+		title: "Web e fontes",
 		tools: [
-			{ name: "web_search" },
-			{ name: "fetch_content" },
-			{ name: "get_search_content" },
-			{ name: "code_search" },
+			{ name: "web_search", description: "Faz uma busca na web." },
+			{ name: "fetch_content", description: "Obtém o conteúdo de uma página." },
+			{ name: "get_search_content", description: "Recupera o conteúdo de resultados de busca." },
+			{ name: "code_search", description: "Busca código e exemplos de uso." },
 		],
 	},
 	{
-		title: "Document Access",
+		title: "Acesso a documentos",
 		tools: [
-			{ name: "document_parse" },
-			{ name: "document_search" },
-			{ name: "document_screenshot" },
+			{ name: "document_parse", description: "Extrai o conteúdo de um documento." },
+			{ name: "document_search", description: "Pesquisa no texto de um documento." },
+			{ name: "document_screenshot", description: "Captura uma imagem de uma página do documento." },
 		],
 	},
 	{
-		title: "Agents & Delegation",
+		title: "Agentes e delegação",
 		tools: [
-			{ name: "subagent" },
-			{ name: "subagent_agents" },
-			{ name: "subagent_status" },
-			{ name: "subagent_steer" },
-			{ name: "subagent_resume" },
-			{ name: "subagent_stop" },
-			{ name: "subagent_wait" },
-			{ name: "subagent_reply" },
-			{ name: "subagent_workflow" },
+			{ name: "subagent", description: "Delega uma tarefa a um subagente." },
+			{ name: "subagent_agents", description: "Lista e gerencia os subagentes disponíveis." },
+			{ name: "subagent_status", description: "Consulta o andamento das tarefas delegadas." },
+			{ name: "subagent_steer", description: "Envia novas orientações a um subagente em execução." },
+			{ name: "subagent_resume", description: "Retoma a execução de um subagente." },
+			{ name: "subagent_stop", description: "Interrompe a execução de um subagente." },
+			{ name: "subagent_wait", description: "Aguarda a conclusão de tarefas delegadas." },
+			{ name: "subagent_reply", description: "Responde a uma pergunta de um subagente." },
+			{ name: "subagent_workflow", description: "Executa um fluxo de trabalho com subagentes." },
 		],
 	},
 ];
 
+const liveTools = new Map(livePackageToolGroups.flatMap((group) => group.tools.map((tool) => [tool.name, tool])));
+
+export function getLivePackageToolSpec(name) {
+	return liveTools.get(name);
+}
+
 export function isPublicLivePackageToolName(name) {
-	return livePackageToolGroups.some((group) => group.tools.some((tool) => tool.name === name));
+	return liveTools.has(name);
 }
 
 export const cliCommandSections = [
 	{
-		title: "Core",
+		title: "Principais",
 		commands: [
-			{ usage: "feynman", description: "Launch the interactive REPL." },
-			{ usage: "feynman chat [prompt]", description: "Start chat explicitly, optionally with an initial prompt." },
-			{ usage: 'feynman -- "- prompt"', description: "Start with a dash-leading research prompt after the end-of-options delimiter." },
-			{ usage: 'feynman --prompt="- prompt"', description: "Run a dash-leading research prompt once and exit." },
-			{ usage: "feynman help", description: "Show CLI help." },
-			{ usage: "feynman setup", description: "Run the guided setup wizard." },
-			{ usage: "feynman setup preview", description: "Install or verify preview dependencies." },
-			{ usage: "feynman doctor", description: "Diagnose config, auth, Pi runtime, and preview dependencies." },
-			{ usage: "feynman status", description: "Show the current setup summary." },
+			{ usage: "feynman", description: "Abre o terminal interativo." },
+			{ usage: "feynman chat [mensagem]", description: "Inicia uma conversa com uma mensagem inicial opcional." },
+			{ usage: 'feynman -- "- mensagem"', description: "Inicia uma pesquisa com uma mensagem que começa com hífen." },
+			{ usage: 'feynman --prompt="- mensagem"', description: "Envia uma única mensagem que começa com hífen e encerra." },
+			{ usage: "feynman help", description: "Mostra a ajuda do terminal." },
+			{ usage: "feynman setup", description: "Inicia a configuração guiada." },
+			{ usage: "feynman setup preview", description: "Instala ou verifica as dependências de visualização." },
+			{ usage: "feynman doctor", description: "Verifica a configuração, o acesso, o Pi e as dependências de visualização." },
+			{ usage: "feynman status", description: "Mostra um resumo da configuração atual." },
 		],
 	},
 	{
-		title: "Model Management",
+		title: "Modelos",
 		commands: [
-			{ usage: "feynman model list", description: "List available models in Pi auth storage." },
-			{ usage: "feynman model login [id]", description: "Authenticate a model provider with OAuth or API-key setup." },
-			{ usage: "feynman model logout [id]", description: "Clear stored auth for a model provider." },
-			{ usage: "feynman model set [provider/model]", description: "Set the default approved research model (also accepts provider:model); without one, pick from a list." },
-			{ usage: "feynman model tier [value]", description: "View or set the request service tier override." },
+			{ usage: "feynman model list", description: "Lista os modelos disponíveis para as contas conectadas ao Pi." },
+			{ usage: "feynman model login [id]", description: "Conecta a um provedor de modelos via OAuth ou chave de API." },
+			{ usage: "feynman model logout [id]", description: "Remove as credenciais salvas de um provedor de modelos." },
+			{ usage: "feynman model set [provedor/modelo]", description: "Define o modelo de pesquisa padrão. Aceita provedor:modelo ou abre a lista se você omitir o modelo." },
+			{ usage: "feynman model tier [valor]", description: "Consulta ou define o nível de serviço das solicitações." },
 		],
 	},
 	{
 		title: "AlphaXiv",
 		commands: [
-			{ usage: "feynman alpha login", description: "Sign in to alphaXiv." },
-			{ usage: "feynman alpha logout", description: "Clear alphaXiv auth." },
-			{ usage: "feynman alpha status", description: "Check alphaXiv auth status." },
-			{ usage: 'feynman alpha search "query"', description: "Search papers through Feynman's bundled alphaXiv client." },
-			{ usage: "feynman alpha get <id-or-url>", description: "Fetch paper content and local annotations." },
-			{ usage: 'feynman alpha ask <id-or-url> "question"', description: "Ask a question about a paper." },
-			{ usage: "feynman alpha code <github-url> [path]", description: "Inspect a paper repository." },
-			{ usage: "feynman alpha annotate ...", description: "Read, write, list, or clear local paper notes." },
+			{ usage: "feynman alpha login", description: "Entra no alphaXiv." },
+			{ usage: "feynman alpha logout", description: "Remove as credenciais do alphaXiv." },
+			{ usage: "feynman alpha status", description: "Verifica a conexão com a conta do alphaXiv." },
+			{ usage: 'feynman alpha search "consulta"', description: "Busca artigos pelo cliente alphaXiv do Feynman." },
+			{ usage: "feynman alpha get <id-ou-url>", description: "Obtém o conteúdo do artigo e as anotações locais." },
+			{ usage: 'feynman alpha ask <id-ou-url> "pergunta"', description: "Faz uma pergunta sobre um artigo." },
+			{ usage: "feynman alpha code <url-do-github> [caminho]", description: "Examina o repositório de um artigo." },
+			{ usage: "feynman alpha annotate ...", description: "Lê, grava, lista ou apaga anotações locais sobre artigos." },
 		],
 	},
 	{
-		title: "Utilities",
+		title: "Utilitários",
 		commands: [
-			{ usage: "feynman packages list", description: "Show core and optional Pi package presets." },
-			{ usage: "feynman packages install <preset>", description: "Install optional package presets on demand." },
-			{ usage: "feynman packages remove <preset>", description: "Remove an installed optional package preset." },
-			{ usage: "feynman mcp <add|list|remove|...>", description: "Add and manage MCP servers, such as a Zotero library. Same as Pi's `mcp` command; servers are stored in ~/.feynman/agent/mcp.json." },
-			{ usage: "feynman search status", description: "Show Pi web-access status and config path." },
-			{ usage: "feynman search set <provider> [api-key]", description: "Set the web search provider and optionally save its API key." },
-			{ usage: "feynman search clear", description: "Reset web search provider to auto while preserving API keys." },
-			{ usage: "feynman update [package]", description: "Update optional Pi packages you installed, or one of them. Core packages update with Feynman." },
+			{ usage: "feynman packages list", description: "Lista os pacotes do Pi incluídos e os opcionais." },
+			{ usage: "feynman packages install <pacote>", description: "Instala um pacote opcional." },
+			{ usage: "feynman packages remove <pacote>", description: "Remove um pacote opcional instalado." },
+			{ usage: "feynman mcp <add|list|remove|...>", description: "Gerencia servidores MCP, como uma biblioteca do Zotero. Usa o comando mcp do Pi e salva os servidores em ~/.feynman/agent/mcp.json." },
+			{ usage: "feynman search status", description: "Mostra o estado do acesso à web e o caminho da configuração." },
+			{ usage: "feynman search set <provedor> [chave-de-api]", description: "Define o provedor de busca na web e, se informada, salva a chave de API." },
+			{ usage: "feynman search clear", description: "Restaura a busca automática na web e mantém as chaves de API." },
+			{ usage: "feynman update [pacote]", description: "Atualiza um ou todos os pacotes opcionais. Os demais são atualizados com o Feynman." },
 		],
 	},
 ];
 
 export const legacyFlags = [
-	{ usage: '--prompt, -p "<text>"', description: "Run one prompt and exit." },
-	{ usage: "--alpha-login", description: "Sign in to alphaXiv and exit." },
-	{ usage: "--alpha-logout", description: "Clear alphaXiv auth and exit." },
-	{ usage: "--alpha-status", description: "Show alphaXiv auth status and exit." },
-	{ usage: "--model <model>", description: "Force an approved research model: provider/model, a bare ID, or a short name; add :high etc. for thinking." },
-	{ usage: "--service-tier <tier>", description: "Override request service tier for this run." },
-	{ usage: "--thinking <level>", description: "Set thinking level: off | minimal | low | medium | high | xhigh | max." },
-	{ usage: "--cwd <path>", description: "Set the working directory for tools." },
-	{ usage: "--session-dir <path>", description: "Set the session storage directory." },
-	{ usage: "--new-session", description: "Start a new persisted session." },
-	{ usage: "--tui-mode <fullscreen|regular>", description: "Run the terminal UI fullscreen (default) or in the normal scrollback." },
-	{ usage: "--continue, -c", description: "Continue the most recent session (default for an interactive launch)." },
-	{ usage: "--resume, -r", description: "Pick a previous session to resume." },
-	{ usage: "--session <path|id>", description: "Open a specific session." },
-	{ usage: "--fork <path|id>", description: "Fork a session into a new one." },
-	{ usage: "--no-session", description: "Use an in-memory session that is not persisted." },
-	{ usage: "--no-themes", description: "Skip theme loading (passed by ACP adapters such as pi-acp)." },
-	{ usage: "--export <session.jsonl> [out.html]", description: "Export a session file to HTML and exit." },
-	{ usage: "--doctor", description: "Alias for `feynman doctor`." },
-	{ usage: "--setup-preview", description: "Alias for `feynman setup preview`." },
+	{ usage: '--prompt, -p "<texto>"', description: "Envia uma única mensagem e encerra." },
+	{ usage: "--alpha-login", description: "Entra no alphaXiv e encerra." },
+	{ usage: "--alpha-logout", description: "Remove as credenciais do alphaXiv e encerra." },
+	{ usage: "--alpha-status", description: "Mostra o estado da conexão com o alphaXiv e encerra." },
+	{ usage: "--model <modelo>", description: "Usa um modelo aprovado pelo nome curto, ID ou provedor/modelo. Acrescente :high, por exemplo, para ajustar o raciocínio." },
+	{ usage: "--service-tier <nível>", description: "Define o nível de serviço só para esta execução." },
+	{ usage: "--thinking <nível>", description: "Define o nível de raciocínio (off, minimal, low, medium, high, xhigh ou max)." },
+	{ usage: "--cwd <caminho>", description: "Define a pasta de trabalho das ferramentas." },
+	{ usage: "--session-dir <caminho>", description: "Define a pasta onde as sessões são salvas." },
+	{ usage: "--new-session", description: "Inicia uma nova sessão e a salva." },
+	{ usage: "--tui-mode <fullscreen|regular>", description: "Usa a tela cheia (fullscreen, padrão) ou mantém o histórico do terminal (regular)." },
+	{ usage: "--continue, -c", description: "Retoma a sessão mais recente, como na abertura interativa padrão." },
+	{ usage: "--resume, -r", description: "Permite escolher uma sessão anterior para retomar." },
+	{ usage: "--session <caminho|id>", description: "Abre uma sessão específica." },
+	{ usage: "--fork <caminho|id>", description: "Cria uma sessão a partir de outra." },
+	{ usage: "--no-session", description: "Mantém a sessão apenas na memória." },
+	{ usage: "--no-themes", description: "Ignora os temas. Adaptadores ACP como pi-acp usam esta opção." },
+	{ usage: "--export <sessão.jsonl> [saída.html]", description: "Exporta uma sessão para HTML e encerra." },
+	{ usage: "--doctor", description: "Equivale a `feynman doctor`." },
+	{ usage: "--setup-preview", description: "Equivale a `feynman setup preview`." },
 ];
 
 export const topLevelCommandNames = ["alpha", "chat", "doctor", "help", "mcp", "model", "packages", "search", "setup", "status", "update"];

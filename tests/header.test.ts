@@ -25,7 +25,9 @@ test("Feynman header truncates long workflow names within terminal width", async
 		],
 		getAllTools: () => [],
 	};
+	const indicators: string[] = [];
 	const ctx = {
+		mode: "tui",
 		hasUI: true,
 		model: { provider: "openai", id: "gpt-5.5" },
 		cwd: process.cwd(),
@@ -35,6 +37,8 @@ test("Feynman header truncates long workflow names within terminal width", async
 			getSessionId: () => "session-1",
 		},
 		ui: {
+			setWorkingMessage: (value: string) => indicators.push(value),
+			setHiddenThinkingLabel: (value: string) => indicators.push(value),
 			setHeader: (factory: HeaderFactory) => {
 				headerFactory = factory;
 			},
@@ -44,13 +48,16 @@ test("Feynman header truncates long workflow names within terminal width", async
 
 	await installFeynmanHeader(pi as any, ctx as any, cache);
 	assert.ok(headerFactory);
+	assert.deepEqual(indicators, ["Processando", "Pensando..."]);
 
 	const theme = {
 		fg: (_color: string, text: string) => text,
 		bold: (text: string) => text,
 	};
-	for (const width of [121, 50]) {
+	for (const width of [121, 80, 50]) {
 		const lines = headerFactory(undefined, theme).render(width);
+		assert.match(lines.join("\n"), /Fluxos de pesquisa/);
+		assert.match(lines.join("\n"), /sessão +test/);
 		for (const line of lines) {
 			assert.ok(
 				visibleWidth(line) <= width,

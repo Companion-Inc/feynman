@@ -5,20 +5,20 @@ import { modelErrorHint } from "../extensions/research-tools/model-error-hint.js
 
 test("common provider errors get a cause and a fix", () => {
 	const cases: Array<[string, string, RegExp]> = [
-		["github-copilot", '400 {"error":{"message":"The requested model is not supported.","code":"model_not_supported"}}', /can't use this model/],
-		["openrouter", "402: This request requires more credits", /out of credits/],
-		["google", '{"error":{"code":429,"message":"You exceeded your current quota"}}', /quota/],
+		["github-copilot", '400 {"error":{"message":"The requested model is not supported.","code":"model_not_supported"}}', /não pode usar este modelo/],
+		["openrouter", "402: This request requires more credits", /sem créditos/],
+		["google", '{"error":{"code":429,"message":"You exceeded your current quota"}}', /cota/],
 		["anthropic", '401 {"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}', /feynman model login anthropic/],
-		["google", '{"error":{"code":503,"message":"This model is currently experiencing high demand."}}', /temporary/],
-		["llmhub", "Request timed out.", /temporary/],
-		["e-infra", '404 {"detail":"Not Found"}', /no such model or endpoint/],
-		["anthropic", "The model refused to complete the request", /declined this request/],
-		["openai", 'OpenAI API error (403): {"message":"Project `proj_x` does not have access to model `gpt-5.6-terra`","code":"model_not_found"}', /can't use this model/],
-		["openai", "Request too large for gpt-4o-mini in project proj_x on tokens per min (TPM): Limit 2700, Requested 6116.", /tokens-per-minute limit/],
-		["anthropic", '400 {"error":{"message":"\\"thinking.type.disabled\\" is not supported for this model."}}', /requires adaptive thinking/],
-		["anthropic", '400 {"error":{"message":"Invalid effort level for organization"}}', /Lower \/thinking/],
-		["anthropic", '400 {"error":{"message":"Invalid signature in thinking block"}}', /thinking signature/],
-		["anthropic", '400 {"error":{"message":"tool_choice: type \\"any\\" is not supported for this model."}}', /forced tool_choice/],
+		["google", '{"error":{"code":503,"message":"This model is currently experiencing high demand."}}', /temporária/],
+		["llmhub", "Request timed out.", /temporária/],
+		["e-infra", '404 {"detail":"Not Found"}', /não encontrou o modelo ou o endpoint/],
+		["anthropic", "The model refused to complete the request", /recusou a solicitação/],
+		["openai", 'OpenAI API error (403): {"message":"Project `proj_x` does not have access to model `gpt-5.6-terra`","code":"model_not_found"}', /não pode usar este modelo/],
+		["openai", "Request too large for gpt-4o-mini in project proj_x on tokens per min (TPM): Limit 2700, Requested 6116.", /limite de tokens por minuto/],
+		["anthropic", '400 {"error":{"message":"\\"thinking.type.disabled\\" is not supported for this model."}}', /exige raciocínio adaptativo/],
+		["anthropic", '400 {"error":{"message":"Invalid effort level for organization"}}', /Reduza o nível com \/thinking/],
+		["anthropic", '400 {"error":{"message":"Invalid signature in thinking block"}}', /assinatura de raciocínio/],
+		["anthropic", '400 {"error":{"message":"tool_choice: type \\"any\\" is not supported for this model."}}', /tool_choice obrigatório/],
 	];
 	for (const [provider, error, expected] of cases) assert.match(modelErrorHint(provider, error) ?? "", expected, error);
 	assert.equal(modelErrorHint("openai", "Something unexpected"), undefined);
@@ -43,5 +43,5 @@ test("the hint waits until the run settles and skips errors Pi retried past", as
 	handlers.message_end!({ message: failed }, ctx);
 	handlers.agent_settled!({ aborted: false }, ctx);
 	assert.equal(notes.length, 1);
-	assert.match(notes[0]!, /quota/);
+	assert.match(notes[0]!, /cota/);
 });

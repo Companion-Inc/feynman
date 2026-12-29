@@ -1,62 +1,64 @@
 ---
-description: Bounded research experiment loop - try hypotheses, measure benchmark evidence, keep what works, discard what doesn't, repeat.
-args: <idea>
+description: Testa hipóteses em ciclos limitados, mede os resultados e mantém as melhorias.
+args: <ideia>
 section: Research Workflows
 topLevelCli: true
 ---
-Start an autoresearch optimization loop for: $@
+Inicie um ciclo de otimização experimental para $@
 
-This command runs a bounded foreground research experiment loop using the visible tools in this session.
+Execute os experimentos em primeiro plano, com um limite de iterações e as ferramentas disponíveis nesta sessão.
 
-## Step 1: Gather
+## 1. Coleta de informações
 
-If `autoresearch.md` and `autoresearch.jsonl` already exist, ask the user if they want to resume or start fresh.
-If `CHANGELOG.md` exists, read the most recent relevant entries before resuming.
+Se `autoresearch.md` e `autoresearch.jsonl` já existirem, pergunte se o usuário quer retomar a sessão ou recomeçar. Antes de retomar, leia os registros relevantes mais recentes de `CHANGELOG.md`, se o arquivo existir.
 
-Otherwise, collect the following from the user before doing anything else:
-- What to optimize (model accuracy, retrieval quality, training loss, ablation score, evaluation latency, etc.)
-- The benchmark command to run
-- The metric name, unit, and direction (lower/higher is better)
-- Files in scope for changes
-- Maximum number of iterations (default: 20)
+Em uma nova sessão, obtenha primeiro as informações abaixo.
 
-## Step 2: Environment
+- O que otimizar (acurácia do modelo, qualidade da recuperação, perda de treinamento, pontuação de ablação, latência de avaliação etc.)
+- Comando para executar o teste de desempenho
+- Nome e unidade da métrica e se valores maiores ou menores são melhores
+- Arquivos que podem ser alterados
+- Limite de iterações (20 por padrão)
 
-Ask the user where to run:
-- **Local** — run in the current working directory
-- **New git branch** — create a branch so main stays clean
-- **Virtual environment** — create an isolated venv/conda env first
-- **Docker** — run experiment code inside an isolated Docker container
-- **Modal** — only if the user has the `modal` CLI installed and set up: write Modal-decorated scripts and execute with `modal run`. Best for GPU-heavy benchmarks with no persistent state between iterations.
-- **RunPod** — only if the user has the `runpodctl` CLI installed and `RUNPOD_API_KEY` set: provision a GPU pod and run iterations there over SSH. Best for experiments needing persistent state, large datasets, or SSH access between iterations.
+## 2. Ambiente
 
-Do not proceed without a clear answer.
+Pergunte ao usuário onde deseja executar os experimentos.
 
-## Step 3: Confirm
+- **Local** — execute no diretório de trabalho atual.
+- **Nova branch do Git** — crie uma branch para preservar a principal.
+- **Ambiente virtual** — crie antes um ambiente isolado com venv ou conda.
+- **Docker** — execute o código em um contêiner Docker isolado.
+- **Modal** — apenas se a CLI `modal` estiver instalada e configurada. Escreva scripts com decoradores do Modal e execute-os com `modal run`. Indicado para testes que usam muita GPU e dispensam a persistência de estado entre iterações.
+- **RunPod** — apenas se a CLI `runpodctl` estiver instalada e `RUNPOD_API_KEY` estiver configurada. Crie um pod com GPU e execute as iterações via SSH. Indicado para experimentos com estado persistente, grandes conjuntos de dados ou acesso SSH entre iterações.
 
-Present the full plan to the user before starting:
+Aguarde uma resposta clara antes de prosseguir.
+
+## 3. Confirmação
+
+Apresente o plano completo ao usuário antes de começar.
 
 ```
-Optimization target: [metric] ([direction])
-Benchmark command:   [command]
-Files in scope:      [files]
-Environment:         [chosen environment]
-Max iterations:      [N]
+Objetivo da otimização   [métrica] ([direção])
+Comando do teste         [comando]
+Arquivos permitidos      [arquivos]
+Ambiente                 [ambiente escolhido]
+Limite de iterações      [N]
 ```
 
-Ask the user to confirm. Do not start the loop without explicit approval.
+Peça confirmação. Só inicie o ciclo após a aprovação explícita.
 
-## Step 4: Run
+## 4. Execução
 
-Initialize the session: create `autoresearch.md`, `autoresearch.jsonl`, `autoresearch.sh`, run the baseline, and start looping.
+Crie `autoresearch.md`, `autoresearch.jsonl` e `autoresearch.sh`. Execute o teste de referência e inicie o ciclo.
 
-Each iteration: edit -> run the benchmark -> log the benchmark result, evidence, and decision -> compare against the baseline -> keep the change, revert it, or record the failed hypothesis -> repeat. Do not stop unless interrupted or `maxIterations` is reached.
-After the baseline and after meaningful iteration milestones, append a concise entry to `CHANGELOG.md` summarizing what changed, what metric result was observed, what failed, and the next step.
+Em cada iteração, edite, execute o teste, registre o resultado, as evidências e a decisão, compare com a referência e mantenha a alteração, reverta-a ou registre a hipótese que falhou. Repita até receber uma interrupção ou atingir `maxIterations`.
 
-When reporting results, include every configuration tried from `autoresearch.jsonl` (kept, reverted, and failed) with its metric. Do not claim an effect from the single most favorable setting; state how the result varies across all tried settings and seeds.
+Após o teste de referência e os principais marcos das iterações, acrescente uma entrada breve a `CHANGELOG.md`. Registre o que mudou, a métrica observada, o que falhou e o próximo passo.
 
-## Subcommands
+Ao relatar os resultados, inclua todas as configurações de `autoresearch.jsonl` com suas métricas, inclusive as revertidas e as que falharam. Mostre como o resultado varia entre todas as configurações e sementes aleatórias testadas. Evite tirar conclusões com base apenas na configuração mais favorável.
 
-- `/autoresearch <text>` — start or resume the loop
-- `/autoresearch off` — stop the loop, keep data
-- `/autoresearch clear` — delete all state and start fresh
+## Subcomandos
+
+- `/autoresearch <texto>` — inicia ou retoma o ciclo
+- `/autoresearch off` — interrompe o ciclo e preserva os dados
+- `/autoresearch clear` — apaga todo o estado e recomeça

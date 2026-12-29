@@ -76,29 +76,29 @@ export async function collectStatusSnapshot(options: DoctorOptions): Promise<Fey
 
 export async function runStatus(options: DoctorOptions): Promise<void> {
 	const s = await collectStatusSnapshot(options);
-	printPanel("Feynman Status", ["Current setup summary for the research shell."]);
-	printSection("Core");
+	printPanel("Status do Feynman", ["Resumo da configuração atual do ambiente de pesquisa."]);
+	printSection("Geral");
 	for (const line of [
-		`Model: ${s.model ?? "not configured"}`,
-		`Model valid: ${s.modelValid ? "yes" : "no"}`,
-		`Authenticated models: ${s.authenticatedModelCount}`,
-		`Authenticated providers: ${s.authenticatedProviderCount}`,
-		`Recommended model: ${s.recommendedModel ?? "not available"}`,
-		`alphaXiv: ${s.alphaLoggedIn ? s.alphaUser ?? "configured" : "not configured"}`,
-		`Web access: pi-web-access (${s.webRouteLabel})`,
-		`Service tier: ${getConfiguredServiceTier(options.settingsPath) ?? "not set"}`,
-		`Preview: ${s.previewConfigured ? "configured" : "not configured"}`,
-		`Telemetry: ${isTelemetryDisabled() ? "off" : "on (anonymous usage metadata; set FEYNMAN_TELEMETRY=off to disable)"}`,
+		`Modelo: ${s.model ?? "não configurado"}`,
+		`Modelo válido: ${s.modelValid ? "sim" : "não"}`,
+		`Modelos autenticados: ${s.authenticatedModelCount}`,
+		`Provedores autenticados: ${s.authenticatedProviderCount}`,
+		`Modelo recomendado: ${s.recommendedModel ?? "indisponível"}`,
+		`alphaXiv: ${s.alphaLoggedIn ? s.alphaUser ?? "configurado" : "não configurado"}`,
+		`Acesso à web: pi-web-access (${s.webRouteLabel})`,
+		`Nível de serviço: ${getConfiguredServiceTier(options.settingsPath) ?? "não definido"}`,
+		`Pré-visualização: ${s.previewConfigured ? "configurada" : "não configurada"}`,
+		`Telemetria: ${isTelemetryDisabled() ? "desativada" : "ativada (metadados de uso anônimos, defina FEYNMAN_TELEMETRY=off para desativar)"}`,
 	]) printInfo(line);
-	printSection("Paths");
-	printInfo(`Sessions: ${s.sessionDir}`);
-	printSection("Runtime");
-	printInfo(`Pi runtime: ${s.piReady ? "ready" : "missing files"}`);
-	printInfo(`Pandoc: ${s.pandocReady ? "ready" : "missing"}`);
-	printInfo(`Browser preview: ${s.browserReady ? "ready" : "missing"}`);
-	for (const entry of s.missingPiBits) printInfo(`  missing: ${entry}`);
+	printSection("Caminhos");
+	printInfo(`Sessões: ${s.sessionDir}`);
+	printSection("Ambiente de execução");
+	printInfo(`Ambiente do Pi: ${s.piReady ? "disponível" : "arquivos ausentes"}`);
+	printInfo(`Pandoc: ${s.pandocReady ? "disponível" : "ausente"}`);
+	printInfo(`Pré-visualização no navegador: ${s.browserReady ? "disponível" : "ausente"}`);
+	for (const entry of s.missingPiBits) printInfo(`  ausente: ${entry}`);
 	if (s.modelGuidance.length > 0) {
-		printSection("Next Steps");
+		printSection("Próximos passos");
 		for (const line of s.modelGuidance) printInfo(line);
 	}
 }
@@ -111,64 +111,64 @@ export async function runDoctor(options: DoctorOptions): Promise<void> {
 	const pandocPath = resolveExecutable("pandoc", PANDOC_FALLBACK_PATHS);
 	const browserPath = process.env.PUPPETEER_EXECUTABLE_PATH ?? resolveBrowser();
 
-	printPanel("Feynman Doctor", ["Checks config, auth, runtime wiring, and preview dependencies."]);
-	console.log(`working dir: ${options.workingDir}\nsession dir: ${options.sessionDir}\n`);
+	printPanel("Diagnóstico do Feynman", ["Verifica a configuração, a autenticação, o ambiente", "de execução e os recursos de pré-visualização."]);
+	console.log(`diretório de trabalho: ${options.workingDir}\ndiretório de sessões: ${options.sessionDir}\n`);
 
 	const alphaStatus = await verifyAlphaAuthStatus({ getValidToken: getValidAlphaToken }).catch((error: unknown) => ({
 		authenticated: false as const,
 		error: error instanceof Error ? error.message : String(error),
 	}));
 	if (alphaStatus.authenticated) {
-		console.log("alphaXiv auth: ok");
+		console.log("autenticação no alphaXiv: ok");
 		const name = ("name" in alphaStatus ? alphaStatus.name : undefined) ?? getAlphaUserName();
-		if (name) console.log(`  user: ${name}`);
+		if (name) console.log(`  usuário: ${name}`);
 	} else if ("error" in alphaStatus) {
-		console.log(`alphaXiv auth: unverified (${alphaStatus.error})`);
+		console.log(`autenticação no alphaXiv: não verificada (${alphaStatus.error})`);
 	} else {
-		console.log(`alphaXiv auth: ${isAlphaLoggedIn() ? "expired, run feynman alpha login" : "missing"}`);
+		console.log(`autenticação no alphaXiv: ${isAlphaLoggedIn() ? "expirada, execute feynman alpha login" : "ausente"}`);
 	}
 
-	console.log(`supported models: ${supportedModels.length}`);
-	if (modelStatus.availableModels.length > 0) console.log(`  authenticated sample: ${modelStatus.availableModels.slice(0, 6).join(", ")}`);
+	console.log(`modelos compatíveis: ${supportedModels.length}`);
+	if (modelStatus.availableModels.length > 0) console.log(`  exemplos de modelos autenticados: ${modelStatus.availableModels.slice(0, 6).join(", ")}`);
 	const defaultProvider = settings.getDefaultProvider();
 	const defaultModel = settings.getDefaultModel();
-	console.log(`default model: ${defaultProvider && defaultModel ? `${defaultProvider}/${defaultModel}` : "not set"}`);
-	console.log(`default model valid: ${modelStatus.modelValid ? "yes" : "no"}`);
-	console.log(`authenticated providers: ${modelStatus.authenticatedProviderCount}`);
-	console.log(`authenticated models: ${modelStatus.authenticatedModelCount}`);
-	console.log(`service tier: ${getConfiguredServiceTier(options.settingsPath) ?? "not set"}`);
-	console.log(`recommended model: ${modelStatus.recommendedModel ?? "not available"}`);
-	if (modelStatus.recommendedModelReason) console.log(`  why: ${modelStatus.recommendedModelReason}`);
+	console.log(`modelo padrão: ${defaultProvider && defaultModel ? `${defaultProvider}/${defaultModel}` : "não definido"}`);
+	console.log(`modelo padrão válido: ${modelStatus.modelValid ? "sim" : "não"}`);
+	console.log(`provedores autenticados: ${modelStatus.authenticatedProviderCount}`);
+	console.log(`modelos autenticados: ${modelStatus.authenticatedModelCount}`);
+	console.log(`nível de serviço: ${getConfiguredServiceTier(options.settingsPath) ?? "não definido"}`);
+	console.log(`modelo recomendado: ${modelStatus.recommendedModel ?? "indisponível"}`);
+	if (modelStatus.recommendedModelReason) console.log(`  motivo: ${modelStatus.recommendedModelReason}`);
 
 	const modelsError = modelRuntime.getError();
 	if (modelsError) {
-		console.log("models.json: error");
+		console.log("models.json: erro");
 		for (const line of modelsError.split("\n")) console.log(`  ${line}`);
 	} else {
 		console.log(`models.json: ${getModelsJsonPath(options.authPath)}`);
 		const missingApiKeyProviders = await findProvidersMissingApiKey(modelRuntime, options.authPath);
 		if (missingApiKeyProviders.length > 0) {
-			console.log(`  warning: provider(s) missing apiKey: ${missingApiKeyProviders.join(", ")}`);
-			console.log("  note: custom providers with a models[] list need an apiKey in models.json or a stored key to be available.");
+			console.log(`  aviso: provedores sem apiKey: ${missingApiKeyProviders.join(", ")}`);
+			console.log("  Para usar provedores personalizados com uma lista models[], defina apiKey em models.json ou salve uma chave de API.");
 		}
 	}
 
-	console.log(`pandoc: ${pandocPath ?? "missing"}`);
+	console.log(`pandoc: ${pandocPath ?? "ausente"}`);
 	if (process.platform === "win32") {
 		const shellPath = settings.getShellPath();
-		console.log(`bash: ${shellPath ? `${shellPath} (shellPath)` : findWindowsBash()?.path ?? `missing. ${WINDOWS_BASH_MISSING_NOTICE}`}`);
+		console.log(`bash: ${shellPath ? `${shellPath} (shellPath)` : findWindowsBash()?.path ?? `ausente. ${WINDOWS_BASH_MISSING_NOTICE}`}`);
 	}
-	console.log(`browser preview runtime: ${browserPath ?? "missing"}`);
+	console.log(`navegador para pré-visualização: ${browserPath ?? "ausente"}`);
 	for (const line of formatPiWebAccessDoctorLines()) console.log(line);
 	const quietStartup = settings.getQuietStartup();
-	console.log(`quiet startup: ${quietStartup === "header" ? "header only" : quietStartup === true ? "enabled" : "disabled"}`);
-	console.log(`theme: ${settings.getThemeSetting() ?? "not set"}`);
+	console.log(`inicialização silenciosa: ${quietStartup === "header" ? "apenas cabeçalho" : quietStartup === true ? "ativada" : "desativada"}`);
+	console.log(`tema: ${settings.getThemeSetting() ?? "não definido"}`);
 	if (modelStatus.missingPiBits.length > 0) {
-		console.log("pi runtime: missing files");
+		console.log("ambiente do Pi: arquivos ausentes");
 		for (const entry of modelStatus.missingPiBits) console.log(`  ${entry}`);
 	} else {
-		console.log("pi runtime: ok");
+		console.log("ambiente do Pi: ok");
 	}
-	for (const line of modelStatus.modelGuidance) console.log(`next step: ${line}`);
-	console.log("setup hint: feynman setup");
+	for (const line of modelStatus.modelGuidance) console.log(`próximo passo: ${line}`);
+	console.log("dica de configuração: feynman setup");
 }

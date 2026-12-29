@@ -1,6 +1,6 @@
 ---
 name: paper-writing
-description: Turn research findings into a polished paper-style draft with sections, equations, and citations. Use when the user asks to write a paper, draft a report, write up findings, or produce a technical document from collected research.
+description: Organiza resultados de pesquisa em um rascunho com seções, equações e citações. Use para escrever artigos, relatórios ou documentos técnicos a partir de pesquisas já realizadas.
 ---
 
 # Paper Writing

@@ -39,7 +39,7 @@ test("a malformed auth.json names the file and how to recover", () => {
 	for (const args of [["model", "list"], ["doctor"]]) {
 		const { status, output } = runWithoutModel(args, '{\n  ,"openai": {}\n}\n');
 		assert.equal(status, 1, args.join(" "));
-		assert.match(output, /auth\.json is not valid JSON \(.*position/);
+		assert.match(output, /auth\.json não contém JSON válido \(.*position/);
 		assert.match(output, /feynman setup/);
 		assert.doesNotMatch(output, /node_modules|at file:/);
 	}
@@ -53,7 +53,7 @@ test("feynman mcp adds MCP servers to Feynman's own home, with flags Feynman's p
 			spawnSync(process.execPath, ["--import", "tsx", "src/index.ts", ...args], { cwd: process.cwd(), encoding: "utf8", env, input: "", maxBuffer: 1024 * 1024 });
 		const added = run(["mcp", "add", "library", "--env", "ZOTERO_LOCAL=true", "--", "zotero-mcp"]);
 		assert.equal(added.status, 0, `${added.stdout}${added.stderr}`);
-		assert.doesNotMatch(`${added.stdout}${added.stderr}`, /Unknown option|No model is set up/);
+		assert.doesNotMatch(`${added.stdout}${added.stderr}`, /Opção desconhecida|Nenhum modelo configurado/);
 		const configPath = join(home, ".feynman", "agent", "mcp.json");
 		assert.ok(existsSync(configPath), "mcp.json lives in Feynman's agent directory");
 		const config = JSON.parse(readFileSync(configPath, "utf8")) as { mcpServers: Record<string, { command: string; env: Record<string, string> }> };
@@ -72,17 +72,26 @@ test("feynman mcp adds MCP servers to Feynman's own home, with flags Feynman's p
 test("a prompt with no model configured says how to add one and that it was not sent", () => {
 	const { status, output } = runWithoutModel(["-p", "what is attention"]);
 	assert.equal(status, 1);
-	assert.match(output, /No model is set up yet/);
+	assert.match(output, /Nenhum modelo configurado/);
 	assert.match(output, /feynman model login/);
 	assert.match(output, /ANTHROPIC_API_KEY/);
-	assert.match(output, /Your question was not sent\./);
+	assert.match(output, /Sua pergunta não foi enviada\./);
 	assert.doesNotMatch(output, /Use \/login|node_modules/);
 });
 
 test("help lists options without a duplicate getting-started block or a legacy label", () => {
 	const { output } = runWithoutModel(["--help"]);
-	assert.match(output, /◆ Options/);
+	assert.match(output, /◆ Opções/);
+	assert.match(output, /◆ Fluxos de pesquisa/);
+	assert.match(output, /feynman deepresearch <tema>/);
+	assert.match(output, /feynman summarize <fonte> .*--overlap <caracteres>/);
 	assert.doesNotMatch(output, /Legacy Flags|Getting Started/);
+});
+
+test("invalid option values show guidance in Brazilian Portuguese", () => {
+	assert.match(runWithoutModel(["-p"]).output, /Informe um valor para a opção -p, --prompt/);
+	assert.match(runWithoutModel(["--help=sim"]).output, /A opção (?:-h, )?--help não aceita valores/);
+	assert.match(runWithoutModel(["--cwd", "--help"]).output, /Se começar com hífen, use --cwd=-valor/);
 });
 
 test("signed-out alpha commands name `feynman alpha login`", () => {
@@ -142,7 +151,7 @@ test("Feynman uses Pi's sessionDir setting when no --session-dir is given", asyn
 		const result = spawnSync(process.execPath, ["--import", "tsx", "src/index.ts", "status"], {
 			cwd: process.cwd(), encoding: "utf8", env: { ...env, FEYNMAN_HOME: home, HOME: home, FEYNMAN_TELEMETRY: "0" }, input: "",
 		});
-		assert.match(result.stdout, new RegExp(`Sessions: ${join(home, "my-sessions").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+		assert.match(result.stdout, new RegExp(`Sessões: ${join(home, "my-sessions").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
 	} finally {
 		rmSync(home, { recursive: true, force: true });
 	}

@@ -4,6 +4,8 @@ import { dirname, join, resolve } from "node:path";
 
 import { type ExtensionAPI, getAgentDir } from "@earendil-works/pi-coding-agent";
 
+import { getExtensionCommandSpec } from "../../metadata/commands.mjs";
+
 const FEYNMAN_SERVICE_TIERS = ["auto", "default", "flex", "priority", "standard_only"] as const;
 type FeynmanServiceTier = (typeof FEYNMAN_SERVICE_TIERS)[number];
 
@@ -43,12 +45,12 @@ function setConfiguredServiceTier(settingsPath: string, tier: FeynmanServiceTier
 		if ((error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") parsed = {};
 		else {
 			throw new Error(
-				`Invalid Feynman settings at ${settingsPath}: ${error instanceof Error ? error.message : String(error)}. Fix the JSON or delete the file. The file was not changed.`,
+				`Configurações inválidas do Feynman em ${settingsPath}: ${error instanceof Error ? error.message : String(error)}. Corrija o JSON ou exclua o arquivo. O arquivo não foi alterado.`,
 			);
 		}
 	}
 	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-		throw new Error(`Invalid Feynman settings at ${settingsPath}: expected a JSON object. The file was not changed.`);
+		throw new Error(`Configurações inválidas do Feynman em ${settingsPath}: esperava-se um objeto JSON. O arquivo não foi alterado.`);
 	}
 	const settings = parsed as Record<string, unknown>;
 	if (tier) settings.serviceTier = tier;
@@ -74,19 +76,19 @@ export function registerServiceTierControls(pi: ExtensionAPI): void {
 	});
 
 	pi.registerCommand("service-tier", {
-		description: "View or set the provider service tier override used for supported models.",
+		description: getExtensionCommandSpec("service-tier")?.description,
 		handler: async (args, ctx) => {
 			const settingsPath = settingsPathForAgent();
 			const trimmed = args.trim();
 			let target: FeynmanServiceTier | null | undefined;
 			if (!trimmed) {
 				const current = getConfiguredServiceTier(settingsPath);
-				if (!ctx.hasUI) return ctx.ui.notify(current ?? "not set", "info");
+				if (!ctx.hasUI) return ctx.ui.notify(current ?? "não definido", "info");
 				const options: Array<{ label: string; value: FeynmanServiceTier | null }> = [
-					{ label: current ? `unset (current: ${current})` : "unset (current)", value: null },
-					...FEYNMAN_SERVICE_TIERS.map((tier) => ({ label: tier === current ? `${tier} (current)` : tier, value: tier })),
+					{ label: current ? `Remover ajuste (atual: ${current})` : "Sem ajuste (atual)", value: null },
+					...FEYNMAN_SERVICE_TIERS.map((tier) => ({ label: tier === current ? `${tier} (atual)` : tier, value: tier })),
 				];
-				const selected = await ctx.ui.select("Select service tier", options.map((o) => o.label));
+				const selected = await ctx.ui.select("Escolha o nível de serviço", options.map((o) => o.label));
 				if (!selected) return;
 				target = options.find((o) => o.label === selected)?.value;
 				if (target === undefined) return;
@@ -94,10 +96,10 @@ export function registerServiceTierControls(pi: ExtensionAPI): void {
 				target = null;
 			} else {
 				target = normalizeServiceTier(trimmed);
-				if (!target) return ctx.ui.notify("Use auto, default, flex, priority, standard_only, or unset.", "error");
+				if (!target) return ctx.ui.notify("Use auto, default, flex, priority, standard_only ou unset.", "error");
 			}
 			setConfiguredServiceTier(settingsPath, target ?? undefined);
-			ctx.ui.notify(target ? `Service tier set to ${target}.` : "Cleared service tier override.", "info");
+			ctx.ui.notify(target ? `Nível de serviço definido como ${target}.` : "Configuração do nível de serviço removida.", "info");
 		},
 	});
 }

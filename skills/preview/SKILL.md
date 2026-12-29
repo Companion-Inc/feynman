@@ -1,6 +1,6 @@
 ---
 name: preview
-description: Render Markdown or LaTeX research artifacts to HTML or PDF with pandoc. Use when the user wants to review a written artifact, export a report, or view a rendered document.
+description: Converte documentos de pesquisa em Markdown ou LaTeX para HTML ou PDF com o Pandoc. Use para visualizar ou revisar documentos e exportar relatórios.
 ---
 
 # Preview

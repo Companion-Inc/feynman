@@ -49,7 +49,7 @@ test("setConfiguredServiceTier preserves keys from BOM settings and refuses corr
 	assert.deepEqual(JSON.parse(raw), { theme: "feynman", serviceTier: "priority" });
 
 	writeFileSync(settingsPath, "{broken", "utf8");
-	assert.throws(() => setConfiguredServiceTier(settingsPath, "auto"), /Invalid Feynman settings/);
+	assert.throws(() => setConfiguredServiceTier(settingsPath, "auto"), /Configurações inválidas do Feynman/);
 	assert.equal(readFileSync(settingsPath, "utf8"), "{broken");
 });
 
@@ -90,12 +90,12 @@ test("extension service-tier controls handle UTF-8 BOM settings and refuse corru
 	const raw = readFileSync(settingsPath, "utf8");
 	assert.equal(raw.startsWith("\uFEFF"), false);
 	assert.deepEqual(JSON.parse(raw), { theme: "feynman", serviceTier: "priority" });
-	assert.equal(notifications.at(-1)?.msg, "Service tier set to priority.");
+	assert.equal(notifications.at(-1)?.msg, "Nível de serviço definido como priority.");
 
 	writeFileSync(settingsPath, "{broken", "utf8");
 	await assert.rejects(
 		cmd("auto", { hasUI: false, ui: { notify: () => {} } }),
-		/Invalid Feynman settings/,
+		/Configurações inválidas do Feynman/,
 	);
 	assert.equal(readFileSync(settingsPath, "utf8"), "{broken");
 });

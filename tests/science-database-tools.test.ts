@@ -294,7 +294,7 @@ test("a failed database request names the service that failed", async () => {
 		registerScienceDatabaseTools({ registerTool: (tool: { name: string; execute: never }) => tools.set(tool.name, tool), on: () => () => {} } as never);
 		await assert.rejects(
 			tools.get("feynman_science_database_search")!.execute("x", { source: "europepmc", query: "crispr" }),
-			/www\.ebi\.ac\.uk request failed: 503 Service Temporarily Unavailable/,
+			/Falha na solicitação a www\.ebi\.ac\.uk: 503 Service Temporarily Unavailable/,
 		);
 	} finally {
 		globalThis.fetch = originalFetch;

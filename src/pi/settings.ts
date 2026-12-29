@@ -69,23 +69,23 @@ function readConfigObject(path: string, label: string): { source: string; value:
 	const source = readFileSync(path, "utf8");
 	let value: unknown;
 	try { value = parseJsonText(source); } catch (error) {
-		throw new Error(`Invalid ${label} at ${path}: ${error instanceof Error ? error.message : String(error)}. Fix the JSON or delete the file. The file was not changed.`);
+		throw new Error(`${label} em ${path}: ${error instanceof Error ? error.message : String(error)}. Corrija o JSON ou exclua o arquivo. O arquivo não foi alterado.`);
 	}
-	if (!isRecord(value)) throw new Error(`Invalid ${label} at ${path}: expected a JSON object. The file was not changed.`);
+	if (!isRecord(value)) throw new Error(`${label} em ${path}: esperava-se um objeto JSON. O arquivo não foi alterado.`);
 	return { source, value };
 }
 
 function prepareSubagentDefaults(settingsPath: string) {
 	const path = join(dirname(settingsPath), "extensions", "subagent", "config.json");
-	const existing = existsSync(path) ? readConfigObject(path, "subagent config") : undefined;
+	const existing = existsSync(path) ? readConfigObject(path, "Configuração inválida dos subagentes") : undefined;
 	const config = existing?.value ?? {};
-	if (config.missions !== undefined && !isRecord(config.missions)) throw new Error(`Invalid subagent config at ${path}: missions must be an object. The file was not changed.`);
+	if (config.missions !== undefined && !isRecord(config.missions)) throw new Error(`Configuração inválida dos subagentes em ${path}: missions deve ser um objeto. O arquivo não foi alterado.`);
 	const missions = config.missions ?? {};
 	for (const [key, val] of [["missions.enabled", missions.enabled], ["fleetView", config.fleetView], ["asyncByDefault", config.asyncByDefault]] as const) {
-		if (val !== undefined && typeof val !== "boolean") throw new Error(`Invalid subagent config at ${path}: ${key} must be a boolean. The file was not changed.`);
+		if (val !== undefined && typeof val !== "boolean") throw new Error(`Configuração inválida dos subagentes em ${path}: ${key} deve ser um valor booleano. O arquivo não foi alterado.`);
 	}
 	if (config.singleRunOutputBaseDir !== undefined && typeof config.singleRunOutputBaseDir !== "string") {
-		throw new Error(`Invalid subagent config at ${path}: singleRunOutputBaseDir must be a string. The file was not changed.`);
+		throw new Error(`Configuração inválida dos subagentes em ${path}: singleRunOutputBaseDir deve ser uma string. O arquivo não foi alterado.`);
 	}
 	const hasBom = existing?.source.startsWith("\uFEFF") ?? false;
 	if (missions.enabled !== undefined && config.fleetView !== undefined && config.asyncByDefault !== undefined && config.singleRunOutputBaseDir !== undefined) {
@@ -143,7 +143,7 @@ export async function withSettingsFileLock<T>(settingsPath: string, fn: () => T,
 			try { if (statSync(lockPath).mtimeMs < Date.now() - SETTINGS_LOCK_STALE_MS) { rmSync(lockPath, { recursive: true, force: true }); continue; } } catch (e) {
 				if ((e as NodeJS.ErrnoException).code === "ENOENT") continue;
 			}
-			if (Date.now() - started >= timeoutMs) throw Object.assign(new Error("Lock file is already being held"), { code: "ELOCKED", file: settingsPath });
+			if (Date.now() - started >= timeoutMs) throw Object.assign(new Error("Já existe um bloqueio de gravação"), { code: "ELOCKED", file: settingsPath });
 			await lockDelay();
 		}
 	}
@@ -186,13 +186,13 @@ function writeFileAtomically(filePath: string, content: string): void {
 
 function formatSettingsLoadError(settingsPath: string, loadError?: Error): Error {
 	if (isLockError(loadError)) {
-		return new Error(`Could not open Feynman settings at ${settingsPath}: settings lock is still held (${loadError?.message ?? "ELOCKED"}). Wait for other Feynman processes to finish, or remove ${settingsPath}.lock if none are running. The file was not changed.`);
+		return new Error(`Não foi possível abrir as configurações do Feynman em ${settingsPath}: as configurações ainda estão bloqueadas (${loadError?.message ?? "ELOCKED"}). Aguarde os outros processos do Feynman terminarem. Se não houver nenhum em execução, remova ${settingsPath}.lock. O arquivo não foi alterado.`);
 	}
 	const errno = (loadError as NodeJS.ErrnoException | undefined)?.code;
 	const isJsonError = !loadError || (!errno && (loadError instanceof SyntaxError || /\b(?:unexpected token|unexpected end|unterminated|expected a json|invalid json|json at position|json5)\b/i.test(loadError.message)));
 	return new Error(isJsonError
-		? `Invalid Feynman settings at ${settingsPath}: ${loadError?.message ?? "expected a JSON object"}. Fix the JSON or delete the file. The file was not changed.`
-		: `Could not read Feynman settings at ${settingsPath}: ${loadError.message}. Check directory permissions and disk access. The file was not changed.`);
+		? `Configurações inválidas do Feynman em ${settingsPath}: ${loadError?.message ?? "esperava-se um objeto JSON"}. Corrija o JSON ou exclua o arquivo. O arquivo não foi alterado.`
+		: `Não foi possível ler as configurações do Feynman em ${settingsPath}: ${loadError.message}. Verifique as permissões da pasta e o acesso ao disco. O arquivo não foi alterado.`);
 }
 
 export async function ensureFeynmanSettings(
@@ -201,7 +201,7 @@ export async function ensureFeynmanSettings(
 	const subagentDefaults = prepareSubagentDefaults(settingsPath);
 	const { settings: initialSettings, loadError } = await openGlobalSettings(settingsPath);
 	if (loadError || !isRecord(initialSettings.getGlobalSettings())) throw formatSettingsLoadError(settingsPath, loadError);
-	const defaults = readConfigObject(bundledSettingsPath, "bundled Feynman settings").value;
+	const defaults = readConfigObject(bundledSettingsPath, "Configurações padrão inválidas do Feynman").value;
 	migrateBareEnvApiKeys(getModelsJsonPath(authPath));
 
 	const preferredModel = !initialSettings.getDefaultProvider() || !initialSettings.getDefaultModel()
@@ -214,7 +214,7 @@ export async function ensureFeynmanSettings(
 		}
 	}
 	await withSettingsFileLock(settingsPath, () => {
-		const existingFile = existsSync(settingsPath) ? readConfigObject(settingsPath, "Feynman settings") : undefined;
+		const existingFile = existsSync(settingsPath) ? readConfigObject(settingsPath, "Configurações inválidas do Feynman") : undefined;
 		const existing = existingFile?.value ?? {};
 		const hasBom = existingFile?.source.startsWith("\uFEFF") ?? false;
 		const settings = structuredClone(existing);

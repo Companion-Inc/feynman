@@ -1,6 +1,6 @@
 ---
 name: source-comparison
-description: Compare multiple sources on a topic and produce a grounded comparison matrix. Use when the user asks to compare papers, tools, approaches, frameworks, or claims across multiple sources.
+description: Compara fontes sobre um tema e organiza as evidências em uma matriz. Use para comparar artigos, ferramentas, abordagens, estruturas ou afirmações de várias fontes.
 ---
 
 # Source Comparison

@@ -59,7 +59,7 @@ export function registerDocxFallback(pi: ExtensionAPI): void {
 			isError: false,
 			content: [{
 				type: "text",
-				text: `LibreOffice is not installed, so this is the document's paragraph text read directly from the .docx (no page layout, table structure, headers, footnotes, or images). Install LibreOffice for a full parse.\n\n${text}`,
+				text: `O LibreOffice não está instalado. O texto dos parágrafos foi extraído diretamente do .docx, sem a disposição das páginas, a estrutura das tabelas, os cabeçalhos, as notas de rodapé ou as imagens. Instale o LibreOffice para fazer a leitura completa.\n\n${text}`,
 			}],
 		};
 	});

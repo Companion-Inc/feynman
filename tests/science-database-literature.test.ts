@@ -255,13 +255,13 @@ test("a topic sent to the arxiv source is searched with OpenAlex instead", async
 	const tool = registerTools().get("feynman_science_database_search")!;
 	const result = await tool.execute("arxiv-topic", { source: "arxiv", query: "sparse autoencoders interpretability" });
 	const details = result.details as { fallbackNote?: string; source?: string };
-	assert.match(String(details.fallbackNote), /looks up papers by ID.*OpenAlex/);
+	assert.match(String(details.fallbackNote), /consulta artigos por ID.*OpenAlex/);
 	assert.equal(details.source, "openalex");
 	assert.ok(new URL(requests[0]!).searchParams.get("search.semantic")?.includes("sparse autoencoders"));
 	assert.ok(!requests.some((url) => url.includes("arxiv.org")));
 	await assert.rejects(
 		tool.execute("arxiv-search-command", { source: "arxiv", query: "arxiv_search:sparse autoencoders category=cs.LG" }),
-		/arXiv topic search was removed/,
+		/A busca por tema no arXiv foi removida/,
 	);
 });
 
@@ -279,7 +279,7 @@ test("arXiv ID lookups come from Semantic Scholar when arXiv is down", async () 
 	const tool = registerTools().get("feynman_science_database_search")!;
 	const result = await tool.execute("arxiv-down", { source: "arxiv", query: "2309.08600v2" });
 	const details = result.details as { fallbackNote?: string; results: Array<{ title?: string; arxivId?: string }> };
-	assert.match(String(details.fallbackNote), /arXiv was unavailable \(.*503.*\); these records are from Semantic Scholar/);
+	assert.match(String(details.fallbackNote), /O arXiv estava indisponível \(.*503.*\)\. Estes registros vêm do Semantic Scholar/);
 	assert.equal(details.results[0]?.title, "Sparse Autoencoders Find Interpretable Features");
 	assert.equal(details.results[0]?.arxivId, "2309.08600");
 });
@@ -312,7 +312,7 @@ test("an arXiv DOI OpenAlex does not have is looked up on arXiv", async () => {
 	const tool = registerTools().get("feynman_science_database_search")!;
 	const result = await tool.execute("arxiv-doi", { source: "openalex", query: "10.48550/arXiv.2610.01234" });
 	const details = result.details as { fallbackNote?: string; source?: string; records: Array<{ arxiv_id?: string }> };
-	assert.match(String(details.fallbackNote), /OpenAlex has no record of this arXiv DOI yet.*arXiv/);
+	assert.match(String(details.fallbackNote), /O OpenAlex ainda não tem registro deste DOI do arXiv.*arXiv/);
 	assert.equal(details.source, "arxiv");
 	assert.equal(details.records[0]?.arxiv_id, "2610.01234");
 });
@@ -364,7 +364,7 @@ test("arXiv ID lookups fall back to OpenAlex when both arXiv and Semantic Schola
 	const tool = registerTools().get("feynman_science_database_search")!;
 	const result = await tool.execute("arxiv-s2-429-oa", { source: "arxiv", query: "2309.08600" });
 	const details = result.details as { fallbackNote?: string; source?: string; results: Array<{ title?: string }> };
-	assert.match(String(details.fallbackNote), /arXiv and Semantic Scholar were unavailable.*OpenAlex/);
+	assert.match(String(details.fallbackNote), /O arXiv e o Semantic Scholar estavam indisponíveis.*OpenAlex/);
 	assert.equal(details.source, "openalex");
 	assert.equal(details.results[0]?.title, "Sparse Autoencoders Find Highly Interpretable Features");
 });

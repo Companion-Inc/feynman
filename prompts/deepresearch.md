@@ -1,179 +1,165 @@
 ---
-description: Run a thorough, source-heavy investigation on a topic and produce a durable research brief with inline citations.
-args: <topic>
+description: Investiga um tema a fundo e produz um relatório com citações e registro das fontes.
+args: <tema>
 section: Research Workflows
 topLevelCli: true
 ---
-Run deep research for: $@
+Faça uma pesquisa aprofundada sobre $@
 
-## Required Artifacts
+## Arquivos obrigatórios
 
-Derive a short slug from the topic: lowercase, hyphenated, no filler words, at most 5 words.
+Crie um identificador curto para o tema (até cinco palavras em minúsculas, sem termos supérfluos, separadas por hífens).
 
-Every run must leave these files on disk:
+Cada execução deve deixar os arquivos abaixo em disco.
+
 - `outputs/.plans/<slug>.md`
 - `outputs/.drafts/<slug>-draft.md`
 - `outputs/.drafts/<slug>-cited.md`
-- `outputs/<slug>.md` or `papers/<slug>.md`
-- `outputs/<slug>.provenance.md` or `papers/<slug>.provenance.md`
+- `outputs/<slug>.md` ou `papers/<slug>.md`
+- `outputs/<slug>.provenance.md` ou `papers/<slug>.provenance.md`
 
-Do not create placeholder drafts, final outputs, or provenance files before their stage. If any capability fails, continue in degraded mode and still write a blocked or partial final output and provenance sidecar. Never end with chat-only output or with only an explanation in chat. Use `Verification: BLOCKED` when verification could not be completed.
+Só crie rascunhos, documentos finais e registros de procedência na etapa correspondente. Se algum recurso falhar, prossiga com os demais e ainda assim salve o resultado parcial ou bloqueado e o registro de procedência. Nunca encerre apenas com uma explicação ou resposta na conversa. Use `Verification: BLOCKED` quando for impossível concluir a verificação.
 
-## Step 1: Plan
+## 1. Plano
 
-Create `outputs/.plans/<slug>.md` immediately. The plan must include:
-- Key questions
-- Evidence needed
-- Scale decision
-- Task ledger
-- Verification log
-- Decision log
+Crie `outputs/.plans/<slug>.md` imediatamente. Inclua os itens abaixo.
 
-Make the scale decision before assigning owners in the plan. If the topic is a narrow "what is X" explainer, the plan must use lead-owned direct search tasks only; do not allocate researcher subagents in the task ledger.
+- Perguntas principais
+- Evidências necessárias
+- Decisão sobre a escala da pesquisa
+- Registro de tarefas
+- Registro de verificações
+- Registro de decisões
 
-After writing the plan, summarize it in a few lines and continue immediately in the same turn with the next tool call; never end a turn with a message that only announces what you will do next. Stop for confirmation only when the user explicitly asked to review the plan first; then ask `Proceed with this deep research plan? Reply "yes" to continue, or tell me what to change.`, and if they request changes, update `outputs/.plans/<slug>.md` before asking again.
+Decida a escala antes de distribuir as responsabilidades no plano. Para uma explicação específica do tipo “o que é X”, registre apenas tarefas de busca direta a cargo do agente principal, sem atribuí-las a subagentes de pesquisa.
 
-## Step 2: Scale
+Depois de escrever o plano, resuma-o em poucas linhas e prossiga imediatamente no mesmo turno com a próxima chamada de ferramenta. Nunca encerre o turno apenas anunciando o próximo passo. Só aguarde confirmação se o usuário tiver solicitado a revisão prévia do plano. Nesse caso, pergunte `Posso seguir com este plano de pesquisa? Responda "sim" para continuar ou indique o que deseja mudar.` Se houver alterações, atualize `outputs/.plans/<slug>.md` antes de perguntar de novo.
 
-Use direct search for:
-- Single fact or narrow question, including "what is X" explainers
-- Work you can answer with 3-10 tool calls
+## 2. Escala
 
-For "what is X" explainer topics, you MUST NOT spawn researcher subagents unless the user explicitly asks for comprehensive coverage, current landscape, benchmarks, or production deployment.
-Do not inflate a simple explainer into a multi-agent survey.
+Use busca direta para um fato isolado, uma pergunta específica (inclusive explicações do tipo “o que é X”) ou uma tarefa que possa resolver com 3 a 10 chamadas de ferramentas.
 
-Use subagents only when decomposition clearly helps:
-- Direct comparison of 2-3 items: 2 `researcher` subagents
-- Broad survey or multi-faceted topic: 3-4 `researcher` subagents
-- Complex multi-domain research: 4-6 `researcher` subagents
+Para explicar “o que é X”, nunca acione subagentes de pesquisa, a menos que o usuário peça explicitamente uma cobertura abrangente, um panorama atual, testes de desempenho ou implantação em produção. Evite transformar uma explicação simples em um levantamento com vários agentes.
 
-## Step 3: Gather Evidence
+Use subagentes apenas quando dividir o trabalho ajudar claramente.
 
-Prefer abstracts, HTML pages, official docs, and paper metadata. Read full text only for the few papers the conclusions depend on.
+- Comparação direta de 2 a 3 itens — 2 subagentes `researcher`
+- Levantamento amplo ou tema com várias dimensões — 3 a 4 subagentes `researcher`
+- Pesquisa complexa que envolva várias áreas — 4 a 6 subagentes `researcher`
 
-If direct search was chosen:
-- Skip researcher spawning entirely.
-- Search and fetch sources yourself.
-- Use multiple search terms/angles before drafting. Minimum: 3 distinct queries for direct-mode research, covering definition/history, mechanism/formula, and current usage/comparison when relevant.
-- Record the exact search terms used in `outputs/.drafts/<slug>-research-direct.md`.
-- Write notes to `outputs/.drafts/<slug>-research-direct.md`.
-- Continue to synthesis.
+## 3. Coleta de evidências
 
-If subagents were chosen:
-- Write a per-researcher brief first, such as `outputs/.plans/<slug>-T1.md`.
-- Keep `subagent` and `subagent_workflow` tool-call JSON small and valid.
-- Do not place multi-paragraph instructions inside `subagent` or `subagent_workflow` JSON.
-- Use only supported `subagent` / `subagent_workflow` keys. Do not add extra top-level keys such as `artifacts`; rare launch options belong inside `options`.
-- For parallel evidence gathering, write a workflow script that returns `await runs.all(...)` to `outputs/.plans/<slug>-workflow.js` with the write tool. After the write succeeds, in a later tool call (not in parallel with the write), call `subagent_workflow` with `file: "./outputs/.plans/<slug>-workflow.js"`, `async: true`, and `options: { globalConcurrencyLimit: 4 }`. Each item needs a unique stable `key`, plus its `agent` and a short `task` that names the output path; items take no `output` field. Do not pass the script text inside the tool call.
-- Read the ordered result array and record each child's `ok`, error, and returned output/artifact paths. Ordinary child failures are collected by `runs.all`; validation or infrastructure failure can still fail the workflow. Do not assume every output exists.
-- Prefer broad guidance such as "use paper search and web search"; if a PDF parser or paper fetch fails, the researcher must continue from metadata, abstracts, and web sources and mark PDF parsing as blocked.
+Prefira resumos, páginas HTML, documentação oficial e metadados dos artigos. Leia na íntegra apenas os poucos textos dos quais dependem as conclusões.
 
-Example shape: `outputs/.plans/<slug>-workflow.js` contains
+### Busca direta
+
+- Dispense os subagentes de pesquisa.
+- Pesquise e consulte as fontes diretamente.
+- Antes da redação, faça pelo menos três consultas distintas, variando os termos e os ângulos. Aborde definição e história, mecanismo ou fórmula e, quando pertinente, uso atual ou comparação.
+- Registre os termos exatos das buscas e as notas em `outputs/.drafts/<slug>-research-direct.md`.
+- Prossiga para a síntese.
+
+### Pesquisa com subagentes
+
+- Primeiro, escreva instruções para cada pesquisador em um arquivo como `outputs/.plans/<slug>-T1.md`.
+- Use JSON curto e válido nas chamadas de `subagent` e `subagent_workflow`. Evite inserir instruções de vários parágrafos no JSON.
+- Use apenas chaves aceitas por `subagent` e `subagent_workflow`. Não acrescente chaves de nível superior como `artifacts`. Coloque opções de inicialização pouco usadas em `options`.
+- Para coletar evidências em paralelo, use a ferramenta de escrita para salvar em `outputs/.plans/<slug>-workflow.js` um script que retorne `await runs.all(...)`. Somente após a gravação bem-sucedida, em uma chamada posterior e nunca em paralelo com a escrita, acione `subagent_workflow` com `file: "./outputs/.plans/<slug>-workflow.js"`, `async: true` e `options: { globalConcurrencyLimit: 4 }`. Cada item precisa de uma `key` exclusiva e estável, do `agent` e de uma `task` curta que indique o caminho de saída. Omita `output` dos itens. Nunca envie o texto do script dentro da chamada.
+- Leia a lista ordenada de resultados e registre o `ok`, o erro e os caminhos de saída de cada subagente. `runs.all` coleta as falhas comuns dos subagentes, mas falhas de validação ou infraestrutura ainda podem interromper o fluxo. Confira se cada arquivo existe.
+- Prefira orientações amplas como “pesquise em artigos e na web”. Se a leitura do PDF ou a obtenção do artigo falhar, o pesquisador deve prosseguir com metadados, resumos e fontes da web e registrar o bloqueio da leitura do PDF.
+
+Exemplo de conteúdo de `outputs/.plans/<slug>-workflow.js`
 
 ```js
 return await runs.all([
-  { key: "web", agent: "researcher", task: "Read outputs/.plans/<slug>-T1.md and write outputs/.drafts/<slug>-research-web.md." },
-  { key: "papers", agent: "researcher", task: "Read outputs/.plans/<slug>-T2.md and write outputs/.drafts/<slug>-research-papers.md." },
+  { key: "web", agent: "researcher", task: "Leia outputs/.plans/<slug>-T1.md e escreva outputs/.drafts/<slug>-research-web.md." },
+  { key: "papers", agent: "researcher", task: "Leia outputs/.plans/<slug>-T2.md e escreva outputs/.drafts/<slug>-research-papers.md." },
 ]);
 ```
 
-and the `subagent_workflow` call is:
+Chamada de `subagent_workflow`
 
 ```json
 { "file": "./outputs/.plans/<slug>-workflow.js", "async": true, "options": { "globalConcurrencyLimit": 4 } }
 ```
 
-Continue independent work after launch, then consume completion results before synthesis. Relative output paths resolve against the workspace, so each child writes the path named in its task; verify each file on disk, and use the returned output reference for any that is missing. After evidence gathering, update the plan ledger and verification log. If research failed, record exactly what failed and proceed with a blocked or partial draft.
+Prossiga com tarefas independentes após o início da execução e leia os resultados concluídos antes da síntese. Cada subagente escreve no caminho especificado na tarefa, relativo à área de trabalho. Confira os arquivos em disco e use a referência devolvida se algum faltar. Após a coleta, atualize os registros de tarefas e verificações do plano. Se a pesquisa falhou, registre a falha exata e prossiga com um rascunho parcial ou com indicação do bloqueio.
 
-## Step 4: Draft
+## 4. Rascunho
 
-Write the report yourself. Do not delegate synthesis.
+Redija o relatório sem delegar a síntese.
 
-Save to `outputs/.drafts/<slug>-draft.md`.
+Salve em `outputs/.drafts/<slug>-draft.md`.
 
-Include:
-- Executive summary
-- Findings organized by question/theme
-- Evidence-backed caveats and disagreements
-- Open questions
-- No invented sources, results, figures, benchmarks, images, charts, or tables
+Inclua o resumo executivo, os resultados organizados por pergunta ou tema, as ressalvas e divergências apoiadas em evidências e as questões em aberto. Nunca invente fontes, resultados, figuras, testes de desempenho, imagens, gráficos ou tabelas.
 
-Before citation, sweep the draft:
-- Every critical claim, number, figure, table, or benchmark must map to a source URL, research note, raw artifact path, or command/script output.
-- Remove or downgrade unsupported claims.
-- Mark inferences as inferences.
+Antes de inserir as citações, revise o rascunho.
 
-## Step 5: Cite
+- Vincule cada afirmação crítica, número, figura, tabela ou teste a uma URL, nota de pesquisa, caminho de arquivo bruto ou saída de comando ou script.
+- Remova ou atenue as afirmações sem respaldo.
+- Identifique as inferências.
 
-If direct search/no researcher subagents was chosen:
-- Do citation yourself.
-- Verify reachable HTML/doc URLs with available fetch/search tools.
-- Copy or rewrite `outputs/.drafts/<slug>-draft.md` to `outputs/.drafts/<slug>-cited.md` with inline citations and a Sources section.
-- Do not spawn the `verifier` subagent for simple direct-search runs.
+## 5. Citações
 
-If researcher subagents were used, run the `verifier` agent after the draft exists. This step is mandatory and must complete before any reviewer runs. Do not run the `verifier` and `reviewer` in the same parallel `subagent` call.
+Se optou pela busca direta, faça as citações sem acionar o subagente `verifier`. Verifique os links acessíveis de páginas HTML e documentos com as ferramentas disponíveis de consulta e busca. Copie ou reescreva `outputs/.drafts/<slug>-draft.md` em `outputs/.drafts/<slug>-cited.md` com citações no texto e a seção Fontes.
 
-Use this shape:
+Se usou subagentes de pesquisa, assim que o rascunho existir, acione o agente `verifier`. Essa etapa é obrigatória e deve terminar antes de qualquer revisão. Nunca execute `verifier` e `reviewer` em paralelo na mesma chamada de `subagent`.
+
+Use este formato.
 
 ```json
 {
   "agent": "verifier",
   "async": true,
-  "task": "Add inline citations to outputs/.drafts/<slug>-draft.md using the research files as source material. Verify every URL. Write the complete cited brief to outputs/.drafts/<slug>-cited.md.",
+  "task": "Insira citações ao longo de outputs/.drafts/<slug>-draft.md com base nos arquivos da pesquisa. Verifique cada URL. Salve o relatório completo com citações em outputs/.drafts/<slug>-cited.md.",
   "output": "outputs/.drafts/<slug>-cited.md"
 }
 ```
 
-Wait for the verifier's completion result before review, not merely the async launch receipt. Verify on disk that `outputs/.drafts/<slug>-cited.md` exists. If it is missing, use the returned output reference to find the cited file and copy it there.
+Aguarde o resultado final do verificador antes da revisão. O aviso de início assíncrono é insuficiente. Confira se `outputs/.drafts/<slug>-cited.md` existe em disco. Se faltar, use a referência devolvida para localizar o arquivo com citações e copiá-lo para esse caminho.
 
-## Step 6: Review
+## 6. Revisão
 
-If direct search/no researcher subagents was chosen:
-- Review the cited draft yourself.
-- Write `outputs/.drafts/<slug>-verification.md` with FATAL / MAJOR / MINOR findings and the checks performed.
-- Fix FATAL issues before delivery.
-- Do not spawn the `reviewer` subagent for simple direct-search runs.
+Se optou pela busca direta, revise o rascunho com citações sem acionar o subagente `reviewer`. Escreva em `outputs/.drafts/<slug>-verification.md` os problemas classificados como FATAL, MAJOR ou MINOR e as verificações efetuadas. Corrija os problemas FATAL antes da entrega.
 
-If researcher subagents were used, only after `outputs/.drafts/<slug>-cited.md` exists, run the `reviewer` agent against it.
+Se usou subagentes de pesquisa, acione o agente `reviewer` para revisar `outputs/.drafts/<slug>-cited.md` somente quando o arquivo existir.
 
-Use this shape:
+Use este formato.
 
 ```json
 {
   "agent": "reviewer",
   "async": true,
-  "task": "Verify outputs/.drafts/<slug>-cited.md. Flag unsupported claims, logical gaps, single-source critical claims, and overstated confidence. This is a verification pass, not a peer review.",
+  "task": "Verifique outputs/.drafts/<slug>-cited.md. Identifique afirmações sem respaldo, lacunas lógicas, afirmações críticas com uma única fonte e excesso de confiança. Limite-se à verificação, sem fazer revisão por pares.",
   "output": "outputs/.drafts/<slug>-verification.md"
 }
 ```
 
-Consume the review completion result and locate its returned output before proceeding. If the reviewer flags FATAL issues, fix them before delivery and run one more review pass. Note MAJOR issues in Open Questions. Accept MINOR issues.
+Leia o resultado da revisão e localize o arquivo devolvido antes de prosseguir. Corrija os problemas FATAL antes da entrega e, se houver algum, faça mais uma revisão. Registre os problemas MAJOR em Questões em aberto e aceite os MINOR.
 
-When applying reviewer fixes, do not issue one giant `edit` tool call with many replacements. Use small localized edits only for 1-3 simple corrections. For section rewrites, table rewrites, or more than 3 substantive fixes, read the cited draft and write a corrected full file to `outputs/.drafts/<slug>-revised.md` instead.
+Ao aplicar as correções, evite uma única chamada enorme de `edit` com muitas substituições. Faça alterações pontuais apenas para uma a três correções simples. Para reescrever seções ou tabelas ou fazer mais de três correções substanciais, leia o rascunho com citações e grave o arquivo completo corrigido em `outputs/.drafts/<slug>-revised.md`.
 
-The final candidate is `outputs/.drafts/<slug>-revised.md` if it exists; otherwise it is `outputs/.drafts/<slug>-cited.md`.
+Use como versão final `outputs/.drafts/<slug>-revised.md` se existir ou, na ausência dele, `outputs/.drafts/<slug>-cited.md`.
 
-## Step 7: Deliver
+## 7. Entrega
 
-Copy the final candidate to:
-- `papers/<slug>.md` for paper-style drafts
-- `outputs/<slug>.md` for everything else
+Copie a versão final para `papers/<slug>.md` no caso de rascunhos de artigos ou para `outputs/<slug>.md` nos demais casos.
 
-Write provenance next to it as `<slug>.provenance.md`:
+Registre a procedência ao lado do arquivo em `<slug>.provenance.md`.
 
 ```markdown
-# Provenance: [topic]
+# Procedência de [tema]
 
-- **Date:** [date]
-- **Rounds:** [number of research rounds]
-- **Sources consulted:** [count and/or list]
-- **Sources accepted:** [count and/or list]
-- **Sources rejected:** [dead, unverifiable, or removed]
+- **Data** — [data]
+- **Rodadas** — [número de rodadas de pesquisa]
+- **Fontes consultadas** — [quantidade ou lista]
+- **Fontes aceitas** — [quantidade ou lista]
+- **Fontes rejeitadas** — [inacessíveis, impossíveis de verificar ou removidas]
 - **Verification:** [PASS / PASS WITH NOTES / BLOCKED]
-- **Plan:** outputs/.plans/<slug>.md
-- **Research files:** [files used]
+- **Plano** — outputs/.plans/<slug>.md
+- **Arquivos da pesquisa** — [arquivos usados]
 ```
 
-Before responding, verify on disk that all required artifacts exist. If verification could not be completed, set `Verification: BLOCKED` or `PASS WITH NOTES` and list the missing checks.
+Antes de responder, confirme em disco a existência de todos os arquivos obrigatórios. Se a verificação estiver incompleta, use `Verification: BLOCKED` ou `PASS WITH NOTES` e liste as verificações pendentes.
 
-Final response should be brief: link the final file, provenance file, and any blocked checks.
+Responda de forma breve, com links para o arquivo final e o registro de procedência. Indique as verificações bloqueadas.

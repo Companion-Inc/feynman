@@ -7,7 +7,7 @@ import { getPostHogChildEnv } from "../telemetry/posthog.js";
 
 export const BUNDLED_PI_PACKAGES = ["pi-subagents", "pi-web-access", "pi-docparser", "pi-btw"] as const;
 export const WINDOWS_BASH_MISSING_NOTICE =
-	"No Bash found: Feynman runs shell commands with Bash, so they will fail. Install Git for Windows (https://git-scm.com/download/win), or set shellPath in ~/.feynman/agent/settings.json to another bash.exe.";
+	"O Bash não foi encontrado. Sem ele, os comandos de shell do Feynman falharão. Instale o Git para Windows (https://git-scm.com/download/win) ou defina shellPath em ~/.feynman/agent/settings.json com o caminho de outro bash.exe.";
 
 export type PiRuntimeOptions = {
 	appRoot: string;

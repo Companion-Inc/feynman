@@ -1,6 +1,6 @@
 ---
 name: literature-review
-description: Run a literature review using paper search and primary-source synthesis. Use when the user asks for a lit review, paper survey, state of the art, or academic landscape summary on a research topic.
+description: Busca artigos e sintetiza fontes primárias. Use para revisões da literatura, levantamentos de artigos ou análises do estado da arte de um tema.
 ---
 
 # Literature Review

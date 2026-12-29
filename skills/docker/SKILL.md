@@ -1,6 +1,6 @@
 ---
 name: docker
-description: Execute research code inside isolated Docker containers for safe replication, experiments, and benchmarks. Use when the user selects Docker as the execution environment or asks to run code safely, in isolation, or in a sandbox.
+description: Executa código de pesquisa em contêineres Docker isolados. Use quando o usuário escolher Docker ou pedir um ambiente isolado para reproduções, experimentos ou testes de desempenho.
 allowed-tools: Bash(docker:*)
 ---
 

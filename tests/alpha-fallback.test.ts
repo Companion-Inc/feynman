@@ -36,16 +36,16 @@ test("alphaXiv tools answer from OpenAlex and arXiv when alphaXiv does not answe
 	registerAlphaTools({ registerTool: (tool: { name: string }) => tools.set(tool.name, tool as unknown as AlphaTool), on: () => () => {} } as unknown as ExtensionAPI, true);
 
 	const search = await tools.get("alpha_search")!.execute("s", { query: "sparse autoencoders interpretability" });
-	assert.match(String(search.details.fallbackNote), /^alphaXiv did not answer \(Not logged in.*\); these results are from OpenAlex semantic search\.$/);
+	assert.match(String(search.details.fallbackNote), /^O alphaXiv não respondeu \(Not logged in.*\)\. A fonte destes resultados é a busca semântica do OpenAlex\.$/);
 	assert.ok(Array.isArray(search.details.results));
 
 	const paper = await tools.get("alpha_get_paper")!.execute("p", { paper: "https://arxiv.org/abs/2309.08600", section: "methodology" });
-	assert.match(String(paper.details.fallbackNote), /these results are from arXiv metadata and abstract/);
+	assert.match(String(paper.details.fallbackNote), /A fonte destes resultados é o arXiv \(apenas metadados e resumo/);
 	assert.match(JSON.stringify(paper.details), /Sparse Autoencoders Find Highly Interpretable Features in Language Models/);
 
 	const asked = await tools.get("alpha_ask_paper")!.execute("a", { paper: "2309.08600", question: "What dictionary size works best?" });
-	assert.match(String(asked.details.fallbackNote), /the question was not answered/);
+	assert.match(String(asked.details.fallbackNote), /A pergunta ficou sem resposta/);
 	assert.match(JSON.stringify(asked.details), /We use sparse autoencoders\./);
 
-	await assert.rejects(tools.get("alpha_get_paper")!.execute("q", { paper: "not-an-arxiv-id" }), /alphaXiv did not answer this call/);
+	await assert.rejects(tools.get("alpha_get_paper")!.execute("q", { paper: "not-an-arxiv-id" }), /O alphaXiv não respondeu a esta solicitação/);
 });

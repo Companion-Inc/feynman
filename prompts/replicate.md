@@ -1,25 +1,25 @@
 ---
-description: Plan a replication workflow for a paper, claim, or benchmark; execute only after an explicit environment choice.
-args: <paper>
+description: Planeja a reprodução de um artigo, resultado ou teste e só executa após a escolha do ambiente.
+args: <artigo>
 section: Research Workflows
 topLevelCli: true
 ---
-Design a replication plan for: $@
+Elabore um plano de reprodução para $@
 
-## Workflow
+## Etapas
 
-1. **Extract** — Use the `researcher` subagent to pull implementation details from the target paper and any linked code. If `CHANGELOG.md` exists, read the most recent relevant entries before planning or resuming.
-2. **Recipe pass** — For ML training, fine-tuning, benchmark, or dataset-heavy targets, perform a recipe extraction before execution planning. Link each claimed result to the exact dataset, method, hyperparameters, compute assumptions, metric, and code path that produced it. Validate dataset availability/schema when possible and mark unchecked details as `unverified` instead of assuming they are usable.
-3. **Plan** — Determine what code, datasets, metrics, and environment are needed. Be explicit about what is verified, what is inferred, what is still missing, and which checks or test oracles will be used to decide whether the replication succeeded.
-4. **Environment** — Before running anything, ask the user where to execute:
-   - **Local** — run in the current working directory
-   - **Virtual environment** — create an isolated venv/conda env first
-   - **Docker** — run experiment code inside an isolated Docker container
-   - **Modal** — only if the user has the `modal` CLI installed and set up: write a Modal-decorated Python script and run it with `modal run <script.py>`. Best for burst GPU jobs that don't need persistent state.
-   - **RunPod** — only if the user has the `runpodctl` CLI installed and `RUNPOD_API_KEY` set: provision a GPU pod, then SSH in to run and use `runpodctl` to transfer files and stop the pod. Best for long-running experiments or when you need SSH access and persistent storage.
-   - **Plan only** — produce the replication plan without executing
-5. **Execute** — If the user chose an execution environment, implement and run the replication steps there. Save notes, scripts, raw outputs, and results to disk in a reproducible layout. Do not call the outcome replicated unless the planned checks actually passed.
-6. **Log** — For multi-step or resumable replication work, append concise entries to `CHANGELOG.md` after meaningful progress, failed attempts, major verification outcomes, and before stopping. Record the active objective, what changed, what was checked, and the next step.
-7. **Report** — End with a `Sources` section containing paper, dataset, documentation, and repository URLs.
+1. **Extração** — Use o subagente `researcher` para extrair detalhes de implementação do artigo e do código associado. Se `CHANGELOG.md` existir, leia os registros relevantes mais recentes antes de planejar ou retomar a execução.
+2. **Procedimento** — Para treinamento de modelos, ajuste fino, testes de desempenho ou tarefas que dependam de muitos dados, identifique o procedimento antes de planejar a execução. Vincule cada resultado aos dados, ao método, aos hiperparâmetros, aos requisitos computacionais, à métrica e ao caminho do código que o produziu. Confira a disponibilidade e o esquema dos dados quando possível e marque detalhes não verificados com `unverified`.
+3. **Plano** — Determine o código, os dados, as métricas e o ambiente necessários. Diferencie o que foi verificado, o que foi inferido e o que ainda falta. Indique as verificações ou os critérios de teste que determinarão o sucesso da reprodução.
+4. **Ambiente** — Antes de executar qualquer coisa, pergunte onde o usuário deseja realizar a reprodução.
+   - **Local** — execute no diretório de trabalho atual.
+   - **Ambiente virtual** — crie antes um ambiente isolado com venv ou conda.
+   - **Docker** — execute o código em um contêiner Docker isolado.
+   - **Modal** — apenas se a CLI `modal` estiver instalada e configurada. Escreva um script Python com decoradores do Modal e execute-o com `modal run <script.py>`. Indicado para tarefas pontuais com GPU que dispensam estado persistente.
+   - **RunPod** — apenas se a CLI `runpodctl` estiver instalada e `RUNPOD_API_KEY` estiver configurada. Crie um pod com GPU, execute via SSH e use `runpodctl` para transferir arquivos e parar o pod. Indicado para experimentos longos ou que precisem de SSH e armazenamento persistente.
+   - **Somente o plano** — elabore o plano de reprodução sem executar nada.
+5. **Execução** — Se o usuário escolheu um ambiente, implemente e execute nele as etapas de reprodução. Salve em disco as notas, os scripts, as saídas brutas e os resultados de forma reproduzível. Só declare o resultado reproduzido se as verificações planejadas tiverem passado.
+6. **Registro** — Em trabalhos com várias etapas ou que possam ser retomados, acrescente entradas breves a `CHANGELOG.md` após avanços importantes, tentativas malsucedidas, verificações relevantes e antes de parar. Registre o objetivo atual, o que mudou, o que foi verificado e o próximo passo.
+7. **Relatório** — Encerre com a seção `Fontes` e inclua os links para artigos, dados, documentação e repositórios.
 
-Do not install packages, run training, or execute experiments without confirming the execution environment first.
+Confirme o ambiente de execução antes de instalar pacotes, treinar modelos ou executar experimentos.

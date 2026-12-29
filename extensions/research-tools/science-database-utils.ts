@@ -4,6 +4,16 @@ export const REQUEST_TIMEOUT_MS = 25_000;
 export const DEFAULT_LIMIT = 5;
 export const MAX_LIMIT = 20;
 
+export class ScienceDatabaseRequestError extends Error {
+	constructor(message: string, readonly status: number, readonly retryAfterMs?: number) {
+		super(message);
+	}
+}
+
+export const isIndexUnavailable = (error: unknown): error is Error =>
+	(error instanceof Error && error.name === "AbortError") ||
+	(error instanceof ScienceDatabaseRequestError && (error.status === 429 || error.status >= 500));
+
 export const formatText = (value: unknown): string => (typeof value === "string" ? value : JSON.stringify(value, null, 2));
 
 export const recordValue = (value: unknown): Record<string, unknown> =>
@@ -35,7 +45,7 @@ export const booleanValue = (value: string | undefined): boolean | undefined =>
 export const safeLimit = (value: number | undefined, fallback = DEFAULT_LIMIT, max = MAX_LIMIT): number =>
 	!Number.isFinite(value) || value === undefined ? fallback : Math.max(1, Math.min(Math.floor(value), max));
 
-export function cleanQuery(query: string, message = "Science database search requires a non-empty query."): string {
+export function cleanQuery(query: string, message = "Informe uma consulta para pesquisar nas bases científicas."): string {
 	const clean = query.trim();
 	if (!clean) throw new Error(message);
 	return clean;
