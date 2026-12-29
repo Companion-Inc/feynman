@@ -343,3 +343,14 @@ test("arXiv lookups are paced three seconds apart and a 429 is retried once", as
 		globalThis.fetch = originalFetch;
 	}
 });
+
+test("parseRetryAfterMs treats blank headers as unset instead of zero delay", async () => {
+	const { parseRetryAfterMs } = await import("../extensions/research-tools/science-database-utils.js");
+	assert.equal(parseRetryAfterMs(null), undefined);
+	assert.equal(parseRetryAfterMs(""), undefined);
+	assert.equal(parseRetryAfterMs("   "), undefined);
+	assert.equal(parseRetryAfterMs("-5"), undefined);
+	assert.equal(parseRetryAfterMs("not-a-number"), undefined);
+	assert.equal(parseRetryAfterMs("0"), 0);
+	assert.equal(parseRetryAfterMs(" 2.5 "), 2500);
+});

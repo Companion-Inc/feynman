@@ -23,7 +23,10 @@ let lastStartedAt = Number.NEGATIVE_INFINITY;
 // Paced from what the request carries rather than from the environment, so a
 // caller that does not attach the key is still paced at the anonymous rate.
 function minGapMs(url: URL): number {
-	const override = Number(process.env.NCBI_MIN_REQUEST_GAP_MS);
+	// An empty value (as shipped in .env.example) means "no override", not a
+	// zero gap: Number("") is 0, which would switch the pacing off entirely.
+	const rawOverride = process.env.NCBI_MIN_REQUEST_GAP_MS?.trim();
+	const override = rawOverride ? Number(rawOverride) : Number.NaN;
 	if (Number.isFinite(override) && override >= 0) return override;
 	return url.searchParams.has("api_key") ? API_KEY_MIN_GAP_MS : ANONYMOUS_MIN_GAP_MS;
 }
