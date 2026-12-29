@@ -238,3 +238,46 @@ test("PubMed metadata tool preserves collective author affiliations", async () =
 		{ collectiveName: "Clinical Research Consortium", affiliations: ["University Hospital", "Research Network"] },
 	]);
 });
+
+test("PubMed copyright status attributes PMC only when PMC XML has license or copyright metadata", async () => {
+	const jatsWithoutPermissions = jatsXml.replace(/<permissions>[\s\S]*?<\/permissions>/, "");
+	const jatsCopyrightOnly = jatsXml.replace(/<license\b[^>]*\/>/, "");
+	const pubmedWithoutCopyright = pubmedXml.replace(/<CopyrightInformation>[\s\S]*?<\/CopyrightInformation>/, "");
+	const runCheck = async (pubmedBody: string, jatsBody: string) => {
+		globalThis.fetch = async (input) => {
+			const url = String(input);
+			if (url.includes("/efetch.fcgi")) return textResponse(pubmedBody);
+			if (url.includes("idconv/api")) {
+				return jsonResponse({ status: "ok", records: [{ "requested-id": "35486828", pmid: "35486828", pmcid: "PMC9046468", doi: "10.1038/example" }] });
+			}
+			if (url.includes("europepmc")) return textResponse(jatsBody);
+			throw new Error(`Unexpected URL: ${url}`);
+		};
+		return registerTools().get("feynman_science_database_search")!.execute("pubmed-copyright-fallback", {
+			source: "pubmed",
+			query: "copyright:35486828",
+			limit: 1,
+		});
+	};
+
+	const withPubmed = (await runCheck(pubmedXml, jatsWithoutPermissions)).details as { results: Array<{ source?: string; license?: { isOpenAccess?: boolean }; copyright?: { statement?: string } }>; summary: { foundInPmc: number; foundInPubmed: number; notFound: number } };
+	assert.equal(withPubmed.results[0]?.source, "pubmed");
+	assert.equal(withPubmed.results[0]?.copyright?.statement, "Copyright 2022 The Authors.");
+	assert.equal(withPubmed.results[0]?.license?.isOpenAccess, false);
+	assert.equal(withPubmed.summary.foundInPmc, 0);
+	assert.equal(withPubmed.summary.foundInPubmed, 1);
+
+	const withNeither = (await runCheck(pubmedWithoutCopyright, jatsWithoutPermissions)).details as { results: Array<{ source?: string }>; summary: { foundInPmc: number; foundInPubmed: number; notFound: number } };
+	assert.equal(withNeither.results[0]?.source, "not_available");
+	assert.equal(withNeither.summary.foundInPmc, 0);
+	assert.equal(withNeither.summary.foundInPubmed, 0);
+	assert.equal(withNeither.summary.notFound, 1);
+
+	const withPmcCopyrightOnly = (await runCheck(pubmedWithoutCopyright, jatsCopyrightOnly)).details as { results: Array<{ source?: string; license?: { isOpenAccess?: boolean }; copyright?: { statement?: string; year?: number } }>; summary: { foundInPmc: number; foundInPubmed: number; notFound: number } };
+	assert.equal(withPmcCopyrightOnly.results[0]?.source, "pmc");
+	assert.equal(withPmcCopyrightOnly.results[0]?.copyright?.statement, "Copyright 2022 The Authors.");
+	assert.equal(withPmcCopyrightOnly.results[0]?.copyright?.year, 2022);
+	assert.equal(withPmcCopyrightOnly.results[0]?.license?.isOpenAccess, false);
+	assert.equal(withPmcCopyrightOnly.summary.foundInPmc, 1);
+	assert.equal(withPmcCopyrightOnly.summary.foundInPubmed, 0);
+});

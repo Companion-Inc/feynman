@@ -7,6 +7,11 @@ order: 4
 
 This page summarizes what changed in recent Feynman releases. GitHub releases use the same version-specific notes from the repository `RELEASES.md` file.
 
+## v0.5.93 - 2026-12-29
+
+- **Keep NCBI request pacing when `NCBI_MIN_REQUEST_GAP_MS` is blank and harden `Retry-After` parsing.** Copying `.env.example` leaves `NCBI_MIN_REQUEST_GAP_MS=` empty, which JavaScript coerced to `0` and silently disabled PubMed/NCBI request pacing. Blank or whitespace-only overrides now fall back to the default pacing (500ms anonymous, 125ms keyed) while explicit `0` still disables pacing, and whitespace-only `Retry-After` headers across literature connectors no longer collapse retry backoff to `0ms`. Thanks to @xyvara (#425).
+- **Accurate PubMed copyright source attribution.** Fixes `feynman_science_database_search` PubMed `copyright:` lookups so articles whose Europe PMC XML lacks `<license>` and copyright metadata fall back to `source: "pubmed"` or `source: "not_available"` instead of always reporting `source: "pmc"`. Thanks to @Shash-J (#426).
+
 ## v0.5.92 - 2026-12-28
 
 - **Restore Shift+Enter newlines using stock Pi keybindings.** Removes Feynman's legacy `.feynman/config/keybindings.json` override that moved `Shift+Enter` from newline to follow-up, restoring stock Pi's defaults (`Shift+Enter` and `Ctrl+J` insert a new line; `Alt+Enter`, or `Ctrl+Q` on Windows and WSL, queues a follow-up). Existing installs with Feynman's unmodified legacy `~/.feynman/agent/keybindings.json` are cleaned up automatically on startup, while custom user-edited `keybindings.json` files stay untouched. Thanks to @notenderdreams (#415) and @Musaab1103 (#416).

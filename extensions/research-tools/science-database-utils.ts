@@ -82,8 +82,9 @@ export function parseKeyValueQuery(query: string): { flags: Record<string, strin
 }
 
 export function parseRetryAfterMs(header: string | null): number | undefined {
-	if (!header) return undefined;
-	const seconds = Number(header.trim());
+	const trimmed = header?.trim();
+	if (!trimmed) return undefined;
+	const seconds = Number(trimmed);
 	return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : undefined;
 }
 

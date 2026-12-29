@@ -235,7 +235,13 @@ async function copyrightStatus(params: PubMedSearchParams): Promise<Record<strin
 				pmcCopyright = recordValue(full.copyright);
 			}
 		}
-		const source = Object.keys(pmcLicense ?? {}).length ? "pmc" : scalarString(pubmed.copyright) ? "pubmed" : "not_available";
+		const hasPmcLicenseOrCopyright = Boolean(
+			scalarString(pmcLicense?.type) ||
+			scalarString(pmcLicense?.url) ||
+			scalarString(pmcCopyright?.statement) ||
+			numberValue(pmcCopyright?.year) !== undefined,
+		);
+		const source = hasPmcLicenseOrCopyright ? "pmc" : scalarString(pubmed.copyright) ? "pubmed" : "not_available";
 		results.push(prune({
 			pmid, pmcid, doi,
 			copyright: prune({ statement: scalarString(pmcCopyright?.statement) ?? scalarString(pubmed.copyright), year: numberValue(pmcCopyright?.year) }),
