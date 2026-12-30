@@ -41,7 +41,7 @@
     "sharp": "0.35.5",
     "svgo": "4.1.0",
     "systeminformation": "5.33.18",
-    "minimatch": "11.0.10",
+    "minimatch": "11.0.31",
     "astro": "7.4.12",
     "css-select": "7.0.0",
     "css-what": "8.1.0"
