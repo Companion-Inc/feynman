@@ -336,6 +336,27 @@ test("OpenAlex does not wait out a long 429", async () => {
 	assert.equal(calls, 1);
 });
 
+test("OpenAlex retries a 429 with an elapsed HTTP-date Retry-After", async () => {
+	delete process.env.OPENALEX_API_KEY;
+	let calls = 0;
+	globalThis.fetch = async (input) => {
+		assert.equal(new URL(String(input)).hostname, "api.openalex.org");
+		calls += 1;
+		if (calls === 1) {
+			return new Response("rate limited", {
+				status: 429,
+				headers: { "retry-after": "Wed, 21 Oct 2015 07:28:00 GMT" },
+			});
+		}
+		return jsonResponse({ meta: { count: 1 }, results: [work()] });
+	};
+	const result = await registerTools().get("feynman_science_database_search")!.execute("call-openalex-date-429", {
+		source: "openalex", query: "https://doi.org/10.1038/nbt.3199",
+	});
+	assert.equal(calls, 2);
+	assert.equal((result.details as { results: unknown[] }).results.length, 1);
+});
+
 test("OpenAlex decodes copied doi.org links and punctuation and does not fall back on DOI URL errors", async () => {
 	delete process.env.OPENALEX_API_KEY;
 	const requests: URL[] = [];

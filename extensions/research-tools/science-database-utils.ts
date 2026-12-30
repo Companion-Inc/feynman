@@ -85,7 +85,12 @@ export function parseRetryAfterMs(header: string | null): number | undefined {
 	const trimmed = header?.trim();
 	if (!trimmed) return undefined;
 	const seconds = Number(trimmed);
-	return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : undefined;
+	if (Number.isFinite(seconds)) return seconds >= 0 ? seconds * 1000 : undefined;
+	// Retry-After also permits an HTTP date (RFC 9110, section 10.2.3).
+	// Avoid Date.parse's permissive non-HTTP formats, for example "2026-12-30".
+	if (!/^[A-Za-z]{3}, \d{2} [A-Za-z]{3} \d{4} \d{2}:\d{2}:\d{2} GMT$/.test(trimmed)) return undefined;
+	const timestamp = Date.parse(trimmed);
+	return Number.isFinite(timestamp) ? Math.max(0, timestamp - Date.now()) : undefined;
 }
 
 export const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
