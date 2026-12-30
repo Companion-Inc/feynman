@@ -354,3 +354,13 @@ test("parseRetryAfterMs treats blank headers as unset instead of zero delay", as
 	assert.equal(parseRetryAfterMs("0"), 0);
 	assert.equal(parseRetryAfterMs(" 2.5 "), 2500);
 });
+
+test("parseRetryAfterMs accepts IMF-fixdate HTTP dates and rejects non-HTTP or overflowing dates", async (t) => {
+	const { parseRetryAfterMs } = await import("../extensions/research-tools/science-database-utils.js");
+	t.mock.method(Date, "now", () => Date.UTC(2026, 11, 30, 12, 0, 0));
+	assert.equal(parseRetryAfterMs("Wed, 30 Dec 2026 12:00:03 GMT"), 3000);
+	assert.equal(parseRetryAfterMs("Wed, 30 Dec 2026 11:59:59 GMT"), 0);
+	assert.equal(parseRetryAfterMs("2026-12-30"), undefined);
+	assert.equal(parseRetryAfterMs("Foo, 30 Dec 2026 12:00:03 GMT"), undefined);
+	assert.equal(parseRetryAfterMs("Wed, 31 Feb 2026 12:00:00 GMT"), undefined);
+});

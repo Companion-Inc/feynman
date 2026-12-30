@@ -4,6 +4,11 @@ This file is the public release history for Feynman. Keep entries user-facing: w
 
 GitHub release notes are generated from the matching `## vX.Y.Z` section in this file.
 
+## v0.5.94 - 2026-12-30
+
+- **Honor HTTP-date `Retry-After` headers across science database and Hugging Face connectors.** `parseRetryAfterMs` previously only handled numeric delays, causing OpenAlex to fail immediately on HTTP 429 responses carrying an elapsed HTTP-date `Retry-After` header and other connectors to ignore server-specified timestamps. Standard IMF-fixdate timestamps (RFC 9110 §10.2.3) are now parsed into nonnegative millisecond delays while rejecting malformed, non-HTTP, or overflowing date strings. Thanks to @Vladic20 (#429).
+- **Security and audit updates.** Updates the docs site's `minimatch` override to `11.0.31` (resolving [GHSA-p9q2-3w37-w9wr](https://github.com/advisories/GHSA-p9q2-3w37-w9wr) with 0 advisories) and strictly scopes `GHSA-p9q2-3w37-w9wr` in the root audit check to Pi 1.12.0's pinned `minimatch` `11.0.13` copy until Pi updates to `minimatch` `>= 11.0.25`.
+
 ## v0.5.93 - 2026-12-29
 
 - **Keep NCBI request pacing when `NCBI_MIN_REQUEST_GAP_MS` is blank and harden `Retry-After` parsing.** Copying `.env.example` leaves `NCBI_MIN_REQUEST_GAP_MS=` empty, which JavaScript coerced to `0` and silently disabled PubMed/NCBI request pacing. Blank or whitespace-only overrides now fall back to the default pacing (500ms anonymous, 125ms keyed) while explicit `0` still disables pacing, and whitespace-only `Retry-After` headers across literature connectors no longer collapse retry backoff to `0ms`. Thanks to @xyvara (#425).

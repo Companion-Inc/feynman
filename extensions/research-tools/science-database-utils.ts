@@ -81,11 +81,21 @@ export function parseKeyValueQuery(query: string): { flags: Record<string, strin
 	return { flags, text: textParts.join(" ").replace(/^"|"$/g, "").trim() };
 }
 
+const IMF_FIXDATE_RE =
+	/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} GMT$/;
+
 export function parseRetryAfterMs(header: string | null): number | undefined {
 	const trimmed = header?.trim();
 	if (!trimmed) return undefined;
 	const seconds = Number(trimmed);
-	return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : undefined;
+	if (Number.isFinite(seconds)) return seconds >= 0 ? seconds * 1000 : undefined;
+	// Retry-After also permits an HTTP-date (RFC 9110 §10.2.3).
+	// Restrict to IMF-fixdate and reject calendar overflows (for example "31 Feb")
+	// so Date.parse does not accept loose non-HTTP formats like "2026-12-30".
+	if (!IMF_FIXDATE_RE.test(trimmed)) return undefined;
+	const timestamp = Date.parse(trimmed);
+	if (!Number.isFinite(timestamp) || new Date(timestamp).toUTCString().slice(5) !== trimmed.slice(5)) return undefined;
+	return Math.max(0, timestamp - Date.now());
 }
 
 export const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
