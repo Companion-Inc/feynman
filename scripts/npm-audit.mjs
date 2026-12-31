@@ -8,8 +8,9 @@ import { resolve } from "node:path";
 
 // Advisories that cannot be fixed here, with why and what removes each.
 // Pi 1.12.0 pins minimatch 11.0.13 exactly. `dependents` keeps this copy
-// allowed only while Pi's pin is why it is installed. Remove once Pi releases
-// with minimatch >= 11.0.25.
+// allowed only while Pi's pin is why it is installed, and `nodes` intentionally
+// excludes `@isaacs/nonrecursive-glob-match` (which resolves to >= 1.1.11).
+// Remove once Pi releases with minimatch >= 11.0.25.
 const PINNED_MINIMATCH = {
 	reason: "minimatch 11.0.13 pinned by Pi 1.12.0",
 	nodes: /(^|\/)node_modules\/(@earendil-works\/pi-coding-agent\/node_modules\/)?minimatch$/,
@@ -39,6 +40,8 @@ const PINNED_DOMUTILS = {
 };
 const ALLOWED_ADVISORIES = {
 	"GHSA-p9q2-3w37-w9wr": PINNED_MINIMATCH,
+	"GHSA-69rp-mmxg-f33g": PINNED_MINIMATCH,
+	"GHSA-x3pc-7mcg-p4r2": PINNED_MINIMATCH,
 	"GHSA-4x64-245j-54h4": PINNED_CSS_WHAT,
 	"GHSA-2xp8-p559-r942": PINNED_CSS_WHAT,
 	"GHSA-9j36-46c5-8qff": PINNED_CSS_WHAT,
