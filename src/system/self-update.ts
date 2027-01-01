@@ -1,3 +1,4 @@
+import { t } from "../../metadata/i18n.mjs";
 export const FEYNMAN_PACKAGE_NAME = "@companion-ai/feynman";
 const REGISTRY_LATEST_URL = `https://registry.npmjs.org/${FEYNMAN_PACKAGE_NAME}/latest`;
 
@@ -45,7 +46,13 @@ export function getFeynmanUpgradeLines(
 			: "curl -fsSL https://feynman.is/install | bash"
 		: `npm install -g ${FEYNMAN_PACKAGE_NAME}`;
 	return [
-		`A newer Feynman is available: ${latestVersion} (installed ${currentVersion}).`,
-		`Update the CLI itself with: ${upgradeCommand}`,
+		t(
+			`A newer Feynman is available: ${latestVersion} (installed ${currentVersion}).`,
+			`Nova versão do Feynman disponível: ${latestVersion} (versão instalada: ${currentVersion}).`,
+		),
+		t(
+			`Update the CLI itself with: ${upgradeCommand}`,
+			`Para atualizar o Feynman, execute ${upgradeCommand}`,
+		),
 	];
 }

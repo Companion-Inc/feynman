@@ -2,12 +2,19 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { createRequire } from "node:module";
 import { delimiter, dirname, resolve, win32 } from "node:path";
 
+import { resolveActiveLanguage, t } from "../../metadata/i18n.mjs";
 import { MERMAID_FALLBACK_PATHS, PANDOC_FALLBACK_PATHS, resolveBrowser, resolveExecutable, type ResolvedExecutables } from "../system/executables.js";
 import { getPostHogChildEnv } from "../telemetry/posthog.js";
 
 export const BUNDLED_PI_PACKAGES = ["pi-subagents", "pi-web-access", "pi-docparser", "pi-btw"] as const;
 export const WINDOWS_BASH_MISSING_NOTICE =
 	"No Bash found: Feynman runs shell commands with Bash, so they will fail. Install Git for Windows (https://git-scm.com/download/win), or set shellPath in ~/.feynman/agent/settings.json to another bash.exe.";
+export const getWindowsBashMissingNotice = (lang = resolveActiveLanguage()): string =>
+	t(
+		WINDOWS_BASH_MISSING_NOTICE,
+		"O Bash não foi encontrado. Sem ele, os comandos de shell do Feynman falharão. Instale o Git para Windows (https://git-scm.com/download/win) ou defina shellPath em ~/.feynman/agent/settings.json com o caminho de outro bash.exe.",
+		lang,
+	);
 
 export type PiRuntimeOptions = {
 	appRoot: string;

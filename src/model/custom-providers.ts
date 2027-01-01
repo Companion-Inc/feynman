@@ -1,6 +1,7 @@
 import { exec as execCallback } from "node:child_process";
 import { promisify } from "node:util";
 
+import { t } from "../../metadata/i18n.mjs";
 import { promptChoice, promptText } from "../setup/prompts.js";
 import { printInfo, printSection, printSuccess, printWarning } from "../ui/terminal.js";
 import { apiKeyReference } from "./models-json.js";
@@ -24,7 +25,7 @@ const normalizeModelIds = (value: string) => Array.from(new Set(value.split(",")
 function normalizeCustomProviderBaseUrl(api: CustomProviderSetup["api"], baseUrl: string): { baseUrl: string; note?: string } {
 	const normalized = baseUrl.trim().replace(/\/+$/, "");
 	return normalized && api === "anthropic-messages" && /\/v1$/i.test(normalized)
-		? { baseUrl: normalized.replace(/\/v1$/i, ""), note: "Stripped trailing /v1 for Anthropic mode." }
+		? { baseUrl: normalized.replace(/\/v1$/i, ""), note: t("Stripped trailing /v1 for Anthropic mode.", "Sufixo /v1 removido para o modo Anthropic.") }
 		: { baseUrl: normalized };
 }
 
@@ -62,22 +63,22 @@ async function promptModelIds(detected: string[] | undefined, detectedLabel: str
 		printInfo(`${detectedLabel}: ${detected.slice(0, 10).join(", ")}${detected.length > 10 ? ", ..." : ""}`);
 		defaultId = preferSonnet && detected.includes("sonnet") ? "sonnet" : detected[0]!;
 	} else if (emptyHint) printInfo(emptyHint);
-	const modelIds = normalizeModelIds(await promptText("Model id(s) (comma-separated)", defaultId));
-	if (modelIds.length === 0) { printWarning("At least one model id is required."); return undefined; }
+	const modelIds = normalizeModelIds(await promptText(t("Model id(s) (comma-separated)", "IDs dos modelos (separados por vírgulas)"), defaultId));
+	if (modelIds.length === 0) { printWarning(t("At least one model id is required.", "Informe pelo menos um ID de modelo.")); return undefined; }
 	return modelIds;
 }
 
 export async function promptCustomProviderSetup(): Promise<CustomProviderSetup | undefined> {
-	printSection("Custom Provider");
-	const providerId = normalizeProviderId(await promptText("Provider id (e.g. my-proxy)", "custom"));
-	if (!providerId || providerId === "__custom__") { printWarning("Invalid provider id."); return undefined; }
+	printSection(t("Custom Provider", "Provedor personalizado"));
+	const providerId = normalizeProviderId(await promptText(t("Provider id (e.g. my-proxy)", "ID do provedor (ex.: my-proxy)"), "custom"));
+	if (!providerId || providerId === "__custom__") { printWarning(t("Invalid provider id.", "ID do provedor inválido.")); return undefined; }
 	const apis: CustomProviderSetup["api"][] = ["openai-completions", "openai-responses", "anthropic-messages", "google-generative-ai"];
-	const apiIdx = await promptChoice("API mode:", [
-		"openai-completions — OpenAI Chat Completions compatible (e.g. /v1/chat/completions)",
-		"openai-responses — OpenAI Responses compatible (e.g. /v1/responses)",
-		"anthropic-messages — Anthropic Messages compatible (e.g. /v1/messages)",
-		"google-generative-ai — Google Generative AI compatible (generativelanguage.googleapis.com)",
-		"Cancel",
+	const apiIdx = await promptChoice(t("API mode:", "Modo da API:"), [
+		t("openai-completions — OpenAI Chat Completions compatible (e.g. /v1/chat/completions)", "openai-completions — compatível com OpenAI Chat Completions (ex.: /v1/chat/completions)"),
+		t("openai-responses — OpenAI Responses compatible (e.g. /v1/responses)", "openai-responses — compatível com OpenAI Responses (ex.: /v1/responses)"),
+		t("anthropic-messages — Anthropic Messages compatible (e.g. /v1/messages)", "anthropic-messages — compatível com Anthropic Messages (ex.: /v1/messages)"),
+		t("google-generative-ai — Google Generative AI compatible (generativelanguage.googleapis.com)", "google-generative-ai — compatível com Google Generative AI (generativelanguage.googleapis.com)"),
+		t("Cancel", "Cancelar"),
 	], 0);
 	if (apiIdx >= apis.length) return undefined;
 	const api = apis[apiIdx]!;
@@ -85,68 +86,75 @@ export async function promptCustomProviderSetup(): Promise<CustomProviderSetup |
 	const { baseUrl, note } = normalizeCustomProviderBaseUrl(
 		api,
 		await promptText(
-			isOpenAi ? "Base URL (include /v1 for OpenAI-compatible endpoints)" : api === "anthropic-messages" ? "Base URL (no trailing /, no /v1)" : "Base URL (no trailing /)",
+			isOpenAi
+				? t("Base URL (include /v1 for OpenAI-compatible endpoints)", "URL base (inclua /v1 para APIs compatíveis com OpenAI)")
+				: api === "anthropic-messages"
+					? t("Base URL (no trailing /, no /v1)", "URL base (sem / ou /v1 no fim)")
+					: t("Base URL (no trailing /)", "URL base (sem / no fim)"),
 			isOpenAi ? "http://localhost:11434/v1" : api === "anthropic-messages" ? "https://api.anthropic.com" : "https://generativelanguage.googleapis.com",
 		),
 	);
-	if (!baseUrl) { printWarning("Base URL is required."); return undefined; }
+	if (!baseUrl) { printWarning(t("Base URL is required.", "A URL base é obrigatória.")); return undefined; }
 	if (note) printInfo(note);
 
 	let authHeader = false;
 	if (isOpenAi || api === "anthropic-messages") {
 		const sel = await promptChoice(
-			isOpenAi ? "Send Authorization header?" : "Also send Authorization header?",
+			isOpenAi ? t("Send Authorization header?", "Enviar o cabeçalho Authorization?") : t("Also send Authorization header?", "Enviar também o cabeçalho Authorization?"),
 			isOpenAi
-				? ["Yes (send Authorization: Bearer <apiKey>)", "No (common for local Ollama/vLLM/LM Studio)", "Cancel"]
-				: ["Yes (also send Authorization: Bearer <apiKey>)", "No (standard Anthropic uses x-api-key only)", "Cancel"],
+				? [t("Yes (send Authorization: Bearer <apiKey>)", "Sim (enviar Authorization: Bearer <chave>)"), t("No (common for local Ollama/vLLM/LM Studio)", "Não (comum no Ollama/vLLM/LM Studio local)"), t("Cancel", "Cancelar")]
+				: [t("Yes (also send Authorization: Bearer <apiKey>)", "Sim (enviar também Authorization: Bearer <chave>)"), t("No (standard Anthropic uses x-api-key only)", "Não (a Anthropic usa apenas x-api-key)"), t("Cancel", "Cancelar")],
 			(isOpenAi ? !isLocalBaseUrl(baseUrl) : isLocalBaseUrl(baseUrl)) ? 0 : 1,
 		);
 		if (sel >= 2) return undefined;
 		authHeader = sel === 0;
 	}
 
-	printInfo("API key value supports:\n  - literal secret (stored in models.json)\n  - env var name such as MY_API_KEY or $MY_API_KEY (resolved at runtime)\n  - !command (executes and uses stdout)");
-	const rawKey = (await promptText("API key / resolver", "")).trim();
+	printInfo(t(
+		"API key value supports:\n  - literal secret (stored in models.json)\n  - env var name such as MY_API_KEY or $MY_API_KEY (resolved at runtime)\n  - !command (executes and uses stdout)",
+		"Formatos aceitos para a chave de API:\n  - chave em texto simples (salva em models.json)\n  - variável de ambiente, como MY_API_KEY ou $MY_API_KEY (lida em execução)\n  - !comando (usa a saída padrão do comando)",
+	));
+	const rawKey = (await promptText(t("API key / resolver", "Chave de API, variável ou comando"), "")).trim();
 	const apiKeyConfig = apiKeyReference(rawKey) || "local";
-	if (!rawKey) printInfo("Using placeholder apiKey value (required by Pi for custom providers).");
+	if (!rawKey) printInfo(t("Using placeholder apiKey value (required by Pi for custom providers).", "Usando valor provisório para apiKey (obrigatório no Pi para provedores personalizados)."));
 	const resolvedKey = isOpenAi ? await resolveApiKeyConfig(apiKeyConfig) : undefined;
-	const modelIds = await promptModelIds(resolvedKey ? await bestEffortFetchOpenAiModelIds(baseUrl, resolvedKey, authHeader) : undefined, "Detected models", "my-model", true);
+	const modelIds = await promptModelIds(resolvedKey ? await bestEffortFetchOpenAiModelIds(baseUrl, resolvedKey, authHeader) : undefined, t("Detected models", "Modelos detectados"), "my-model", true);
 	return modelIds ? { providerId, modelIds, baseUrl, api, apiKeyConfig, authHeader } : undefined;
 }
 
 export async function promptLmStudioProviderSetup(): Promise<CustomProviderSetup | undefined> {
 	printSection("LM Studio");
-	printInfo("Start the LM Studio local server first, then load a model.");
-	const { baseUrl } = normalizeCustomProviderBaseUrl("openai-completions", await promptText("Base URL", "http://localhost:1234/v1"));
-	if (!baseUrl) { printWarning("Base URL is required."); return undefined; }
-	const modelIds = await promptModelIds(await bestEffortFetchOpenAiModelIds(baseUrl, "lm-studio", false), "Detected LM Studio models", "local-model", false, "No models detected from /models. Enter the exact model id shown in LM Studio.");
+	printInfo(t("Start the LM Studio local server first, then load a model.", "Inicie o servidor local do LM Studio e carregue um modelo."));
+	const { baseUrl } = normalizeCustomProviderBaseUrl("openai-completions", await promptText(t("Base URL", "URL base"), "http://localhost:1234/v1"));
+	if (!baseUrl) { printWarning(t("Base URL is required.", "A URL base é obrigatória.")); return undefined; }
+	const modelIds = await promptModelIds(await bestEffortFetchOpenAiModelIds(baseUrl, "lm-studio", false), t("Detected LM Studio models", "Modelos detectados no LM Studio"), "local-model", false, t("No models detected from /models. Enter the exact model id shown in LM Studio.", "Nenhum modelo detectado em /models. Informe o ID exato exibido no LM Studio."));
 	return modelIds ? { providerId: "lm-studio", modelIds, baseUrl, api: "openai-completions", apiKeyConfig: "lm-studio", authHeader: false } : undefined;
 }
 
 export async function promptLiteLlmProviderSetup(): Promise<CustomProviderSetup | undefined> {
 	printSection("LiteLLM Proxy");
-	printInfo("Start the LiteLLM proxy first. Feynman uses the OpenAI-compatible chat-completions API.");
-	const { baseUrl } = normalizeCustomProviderBaseUrl("openai-completions", await promptText("Base URL", "http://localhost:4000/v1"));
-	if (!baseUrl) { printWarning("Base URL is required."); return undefined; }
-	const sel = await promptChoice("Is the proxy protected by a master key?", ["Yes (use LITELLM_MASTER_KEY and send Authorization: Bearer <key>)", "No (proxy runs without authentication)", "Cancel"], 0);
+	printInfo(t("Start the LiteLLM proxy first. Feynman uses the OpenAI-compatible chat-completions API.", "Inicie o proxy do LiteLLM primeiro. O Feynman usa a API chat-completions compatível com OpenAI."));
+	const { baseUrl } = normalizeCustomProviderBaseUrl("openai-completions", await promptText(t("Base URL", "URL base"), "http://localhost:4000/v1"));
+	if (!baseUrl) { printWarning(t("Base URL is required.", "A URL base é obrigatória.")); return undefined; }
+	const sel = await promptChoice(t("Is the proxy protected by a master key?", "O proxy é protegido por uma chave mestra?"), [t("Yes (use LITELLM_MASTER_KEY and send Authorization: Bearer <key>)", "Sim (usar LITELLM_MASTER_KEY e enviar Authorization: Bearer <chave>)"), t("No (proxy runs without authentication)", "Não (proxy sem autenticação)"), t("Cancel", "Cancelar")], 0);
 	if (sel >= 2) return undefined;
 	const hasKey = sel === 0;
 	const apiKeyConfig = hasKey ? "$LITELLM_MASTER_KEY" : "local";
-	if (hasKey) printInfo("Set LITELLM_MASTER_KEY in your shell or .env before using Feynman.");
+	if (hasKey) printInfo(t("Set LITELLM_MASTER_KEY in your shell or .env before using Feynman.", "Defina LITELLM_MASTER_KEY no terminal ou no .env antes de usar o Feynman."));
 	const resolvedKey = hasKey ? await resolveApiKeyConfig(apiKeyConfig) : apiKeyConfig;
-	const modelIds = await promptModelIds(resolvedKey ? await bestEffortFetchOpenAiModelIds(baseUrl, resolvedKey, hasKey) : undefined, "Detected LiteLLM models", "your-litellm-model", false, "No models detected from /models. Enter the model id(s) from your LiteLLM config.");
+	const modelIds = await promptModelIds(resolvedKey ? await bestEffortFetchOpenAiModelIds(baseUrl, resolvedKey, hasKey) : undefined, t("Detected LiteLLM models", "Modelos detectados no LiteLLM"), "your-litellm-model", false, t("No models detected from /models. Enter the model id(s) from your LiteLLM config.", "Nenhum modelo detectado em /models. Informe os IDs do LiteLLM."));
 	return modelIds ? { providerId: "litellm", modelIds, baseUrl, api: "openai-completions", apiKeyConfig, authHeader: hasKey } : undefined;
 }
 
 export async function verifyCustomProvider(setup: CustomProviderSetup, authPath: string): Promise<void> {
 	const runtime = await createModelRuntime(authPath);
 	const modelsError = runtime.getError();
-	if (modelsError) { printWarning("Verification: models.json failed to load."); for (const line of modelsError.split("\n")) printInfo(`  ${line}`); return; }
-	if (!setup.modelIds.some((id) => runtime.getModels(setup.providerId).some((m) => m.id === id))) return printWarning("Verification: model registry does not contain the configured provider/model ids.");
+	if (modelsError) { printWarning(t("Verification: models.json failed to load.", "Verificação: falha ao carregar models.json.")); for (const line of modelsError.split("\n")) printInfo(`  ${line}`); return; }
+	if (!setup.modelIds.some((id) => runtime.getModels(setup.providerId).some((m) => m.id === id))) return printWarning(t("Verification: model registry does not contain the configured provider/model ids.", "Verificação: os IDs configurados não constam no registro de modelos."));
 	const available = await runtime.getAvailable(setup.providerId);
-	if (!setup.modelIds.some((id) => available.some((m) => m.id === id))) return printWarning("Verification: provider is not considered authenticated/available.");
+	if (!setup.modelIds.some((id) => available.some((m) => m.id === id))) return printWarning(t("Verification: provider is not considered authenticated/available.", "Verificação: provedor sem autenticação ou indisponível."));
 	const apiKey = (await runtime.getAuth(setup.providerId).catch(() => undefined))?.auth.apiKey;
-	if (!apiKey) return printWarning("Verification: API key could not be resolved (check env var name / !command).");
+	if (!apiKey) return printWarning(t("Verification: API key could not be resolved (check env var name / !command).", "Verificação: não foi possível obter a chave de API (confira a variável ou !comando)."));
 
 	const probe =
 		setup.api === "openai-completions" || setup.api === "openai-responses"
@@ -156,14 +164,14 @@ export async function verifyCustomProvider(setup: CustomProviderSetup, authPath:
 				: setup.api === "google-generative-ai"
 					? { url: `${setup.baseUrl}/v1beta/models?key=${encodeURIComponent(apiKey)}`, headers: undefined }
 					: undefined;
-	if (!probe) return printInfo("Verification: skipped network probe for this API mode.");
+	if (!probe) return printInfo(t("Verification: skipped network probe for this API mode.", "Verificação: teste de rede ignorado para este modo de API."));
 	try {
 		const res = await fetchWithTimeout(probe.url, { method: "GET", headers: probe.headers }, 8000);
 		if (!res.ok) {
-			printWarning(`Verification: ${probe.url} returned ${res.status} ${res.statusText}`);
+			printWarning(t(`Verification: ${probe.url} returned ${res.status} ${res.statusText}`, `Verificação: ${probe.url} retornou ${res.status} ${res.statusText}`));
 			if (probe.anthropicHints) {
-				if (res.status === 404) printInfo("  Tip: For Anthropic mode, use a base URL without /v1 (e.g. https://api.anthropic.com).");
-				if ((res.status === 401 || res.status === 403) && !setup.authHeader) printInfo("  Tip: Some proxies require `Authorization: Bearer <apiKey>` even in Anthropic mode.");
+				if (res.status === 404) printInfo(t("  Tip: For Anthropic mode, use a base URL without /v1 (e.g. https://api.anthropic.com).", "  Dica: no modo Anthropic, use a URL base sem /v1 (ex.: https://api.anthropic.com)."));
+				if ((res.status === 401 || res.status === 403) && !setup.authHeader) printInfo(t("  Tip: Some proxies require `Authorization: Bearer <apiKey>` even in Anthropic mode.", "  Dica: alguns proxies exigem `Authorization: Bearer <chave>` mesmo no modo Anthropic."));
 			}
 			return;
 		}
@@ -171,10 +179,11 @@ export async function verifyCustomProvider(setup: CustomProviderSetup, authPath:
 			const json = (await res.json()) as { data?: Array<{ id?: unknown }> };
 			const ids = Array.isArray(json?.data) ? json.data.map((e) => (typeof e?.id === "string" ? e.id : undefined)).filter((id): id is string => Boolean(id)) : [];
 			const missing = ids.length > 0 ? setup.modelIds.filter((id) => !ids.includes(id)) : [];
-			if (missing.length > 0) return printWarning(`Verification: /models does not list configured model id(s): ${missing.join(", ")}`);
+			if (missing.length > 0) return printWarning(t(`Verification: /models does not list configured model id(s): ${missing.join(", ")}`, `Verificação: /models não lista os modelos configurados: ${missing.join(", ")}`));
 		}
-		printSuccess("Verification: endpoint reachable and authorized.");
+		printSuccess(t("Verification: endpoint reachable and authorized.", "Verificação: conexão estabelecida e acesso autorizado."));
 	} catch (error) {
-		printWarning(`Verification: failed to reach ${probe.url}: ${error instanceof Error ? error.message : String(error)}`);
+		const detail = error instanceof Error ? error.message : String(error);
+		printWarning(t(`Verification: failed to reach ${probe.url}: ${detail}`, `Verificação: falha ao acessar ${probe.url}: ${detail}`));
 	}
 }

@@ -18,6 +18,7 @@ This page covers the Feynman CLI commands and flags. `feynman help` prints the s
 | `feynman setup preview` | Install or verify pandoc |
 | `feynman doctor` | Diagnose config, auth, Pi runtime, and preview dependencies |
 | `feynman status` | Show the current setup summary (model, auth, alphaXiv, web access, service tier, telemetry) |
+| `feynman language [en\|pt-BR]` | Show or set the interface and response language (`en` default, `pt-BR`) |
 
 ## Model management
 

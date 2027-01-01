@@ -1,3 +1,4 @@
+import { resolveActiveLanguage, t } from "../../metadata/i18n.mjs";
 import { runPi } from "./launch.js";
 import { buildPiEnv, type PiRuntimeOptions } from "./runtime.js";
 
@@ -24,9 +25,17 @@ export function normalizeOptionalPackagePresetName(name: string): OptionalPackag
 	return normalized in OPTIONAL_PACKAGE_PRESETS ? (normalized as OptionalPackagePresetName) : undefined;
 }
 
-export function listOptionalPackagePresets() {
+export function listOptionalPackagePresets(lang = resolveActiveLanguage()) {
+	const descriptionsPtBr: Record<OptionalPackagePresetName, string> = {
+		memory: "Guarda preferências e correções das sessões de pesquisa.",
+		hindsight: "Usa o Hindsight para retomar pesquisas anteriores.",
+	};
 	return (Object.keys(OPTIONAL_PACKAGE_PRESETS) as OptionalPackagePresetName[])
-		.map((name) => ({ name, ...OPTIONAL_PACKAGE_PRESETS[name] }));
+		.map((name) => ({
+			name,
+			source: OPTIONAL_PACKAGE_PRESETS[name].source,
+			description: t(OPTIONAL_PACKAGE_PRESETS[name].description, descriptionsPtBr[name], lang),
+		}));
 }
 
 export function resolvePackageSource(name: string): string {

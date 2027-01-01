@@ -1,3 +1,5 @@
+import type { FeynmanLanguage } from "./i18n.mjs";
+
 export type PromptSpec = {
 	name: string;
 	description: string;
@@ -17,6 +19,7 @@ export type ExtensionCommandSpec = {
 export type LivePackageCommandSpec = {
 	name: string;
 	usage: string;
+	description?: string;
 };
 
 export type LivePackageCommandGroup = {
@@ -26,6 +29,7 @@ export type LivePackageCommandGroup = {
 
 export type LivePackageToolSpec = {
 	name: string;
+	description?: string;
 };
 
 export type LivePackageToolGroup = {
@@ -52,6 +56,13 @@ export declare const legacyFlags: CliCommand[];
 export declare const topLevelCommandNames: string[];
 
 export declare function isPublicLivePackageToolName(name: string): boolean;
+export declare function getLivePackageToolDescription(name: string, fallback?: string, lang?: FeynmanLanguage): string;
+export declare function getLivePackageCommandGroups(lang?: FeynmanLanguage): LivePackageCommandGroup[];
+export declare function getLivePackageToolGroups(lang?: FeynmanLanguage): LivePackageToolGroup[];
+export declare function getHelpSectionTitle(title: string, lang?: FeynmanLanguage): string;
+export declare function getWorkflowDescription(name: string, fallbackEn?: string, lang?: FeynmanLanguage): string;
+export declare function getCliCommandSections(lang?: FeynmanLanguage): CliCommandSection[];
+export declare function getLegacyFlags(lang?: FeynmanLanguage): CliCommand[];
 export declare function formatSlashUsage(command: { name: string; args?: string }): string;
 export declare function formatCliWorkflowUsage(command: { name: string; args?: string }): string;
-export declare function getExtensionCommandSpec(name: string): ExtensionCommandSpec | undefined;
+export declare function getExtensionCommandSpec(name: string, lang?: FeynmanLanguage): ExtensionCommandSpec | undefined;

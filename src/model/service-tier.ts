@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { resolveActiveLanguage, t } from "../../metadata/i18n.mjs";
 import { readJsonFile } from "../config/json-file.js";
 
 export const FEYNMAN_SERVICE_TIERS = [
@@ -31,17 +32,25 @@ function readSettings(settingsPath: string): Record<string, unknown> {
 }
 
 function readSettingsForWrite(settingsPath: string): Record<string, unknown> {
+	const lang = resolveActiveLanguage({ settingsPath });
 	let parsed: unknown;
 	try {
 		parsed = readJsonFile(settingsPath);
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") return {};
-		throw new Error(
-			`Invalid Feynman settings at ${settingsPath}: ${error instanceof Error ? error.message : String(error)}. Fix the JSON or delete the file. The file was not changed.`,
-		);
+		const detail = error instanceof Error ? error.message : String(error);
+		throw new Error(t(
+			`Invalid Feynman settings at ${settingsPath}: ${detail}. Fix the JSON or delete the file. The file was not changed.`,
+			`Configurações inválidas do Feynman em ${settingsPath}: ${detail}. Corrija o JSON ou exclua o arquivo. O arquivo não foi alterado.`,
+			lang,
+		));
 	}
 	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-		throw new Error(`Invalid Feynman settings at ${settingsPath}: expected a JSON object. The file was not changed.`);
+		throw new Error(t(
+			`Invalid Feynman settings at ${settingsPath}: expected a JSON object. The file was not changed.`,
+			`Configurações inválidas do Feynman em ${settingsPath}: esperava-se um objeto JSON. O arquivo não foi alterado.`,
+			lang,
+		));
 	}
 	return parsed as Record<string, unknown>;
 }
