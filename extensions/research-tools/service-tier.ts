@@ -5,7 +5,8 @@ import { dirname, join, resolve } from "node:path";
 import { type ExtensionAPI, getAgentDir } from "@earendil-works/pi-coding-agent";
 
 import { getExtensionCommandSpec } from "../../metadata/commands.mjs";
-import { resolveActiveLanguage, t } from "../../metadata/i18n.mjs";
+import { resolveActiveLanguage, t, type FeynmanLanguage } from "../../metadata/i18n.mjs";
+import { openFeynmanPicker } from "./picker.js";
 
 const FEYNMAN_SERVICE_TIERS = ["auto", "default", "flex", "priority", "standard_only"] as const;
 type FeynmanServiceTier = (typeof FEYNMAN_SERVICE_TIERS)[number];
@@ -15,6 +16,14 @@ const PROVIDER_TIERS: Record<string, Set<FeynmanServiceTier>> = {
 	openai: new Set(["auto", "default", "flex", "priority"]),
 	"openai-codex": new Set(["auto", "default", "flex", "priority"]),
 	anthropic: new Set(["auto", "standard_only"]),
+};
+
+const TIER_DESCRIPTIONS: Record<FeynmanServiceTier, [string, string]> = {
+	auto: ["Let the provider pick the service tier.", "Deixa o provedor escolher o nível de serviço."],
+	default: ["Standard OpenAI throughput and latency.", "Vazão e latência padrão da OpenAI."],
+	flex: ["Lower-cost flexible capacity (OpenAI).", "Capacidade flexível mais barata (OpenAI)."],
+	priority: ["Higher-priority lower-latency processing (OpenAI).", "Processamento prioritário de menor latência (OpenAI)."],
+	standard_only: ["Standard-only Anthropic tier.", "Apenas nível padrão na Anthropic."],
 };
 
 const settingsPathForAgent = () => resolve(getAgentDir(), "settings.json");
@@ -80,6 +89,14 @@ function setConfiguredServiceTier(settingsPath: string, tier: FeynmanServiceTier
 	}
 }
 
+function tierCompatibilityBadge(provider: string | undefined, tier: FeynmanServiceTier, isCurrent: boolean, lang: FeynmanLanguage): string | undefined {
+	const supported = provider ? PROVIDER_TIERS[provider]?.has(tier) : undefined;
+	const parts: string[] = [];
+	if (isCurrent) parts.push(t("current", "atual", lang));
+	if (supported === false) parts.push(t(`not on ${provider}`, `indisp. em ${provider}`, lang));
+	return parts.length > 0 ? parts.join(" · ") : undefined;
+}
+
 export function registerServiceTierControls(pi: ExtensionAPI): void {
 	pi.on("before_provider_request", (event, ctx) => {
 		if (!ctx.model || !event.payload || typeof event.payload !== "object") return;
@@ -98,22 +115,32 @@ export function registerServiceTierControls(pi: ExtensionAPI): void {
 			if (!trimmed) {
 				const current = getConfiguredServiceTier(settingsPath);
 				if (!ctx.hasUI) return ctx.ui.notify(current ?? t("not set", "não definido", lang), "info");
-				const options: Array<{ label: string; value: FeynmanServiceTier | null }> = [
-					{
-						label: current
-							? t(`unset (current: ${current})`, `Remover ajuste (atual: ${current})`, lang)
-							: t("unset (current)", "Sem ajuste (atual)", lang),
-						value: null,
-					},
-					...FEYNMAN_SERVICE_TIERS.map((tier) => ({
-						label: tier === current ? `${tier} (${t("current", "atual", lang)})` : tier,
-						value: tier,
-					})),
-				];
-				const selected = await ctx.ui.select(t("Select service tier", "Escolha o nível de serviço", lang), options.map((o) => o.label));
-				if (!selected) return;
-				target = options.find((o) => o.label === selected)?.value;
-				if (target === undefined) return;
+				const provider = ctx.model?.provider;
+				const picked = await openFeynmanPicker<FeynmanServiceTier | null>(ctx, {
+					title: t("Select service tier", "Escolha o nível de serviço", lang),
+					subtitle: provider
+						? t(`Active provider: ${provider}`, `Provedor ativo: ${provider}`, lang)
+						: undefined,
+					searchable: false,
+					initialValue: current ?? null,
+					lang,
+					items: [
+						{
+							value: null,
+							label: "unset",
+							description: t("Clear override and use provider default.", "Remove o ajuste e usa o padrão do provedor.", lang),
+							badge: current ? undefined : t("current", "atual", lang),
+						},
+						...FEYNMAN_SERVICE_TIERS.map((tier) => ({
+							value: tier,
+							label: tier,
+							description: t(TIER_DESCRIPTIONS[tier][0], TIER_DESCRIPTIONS[tier][1], lang),
+							badge: tierCompatibilityBadge(provider, tier, tier === current, lang),
+						})),
+					],
+				});
+				if (picked === undefined) return;
+				target = picked;
 			} else if (trimmed === "unset" || trimmed === "clear" || trimmed === "off") {
 				target = null;
 			} else {

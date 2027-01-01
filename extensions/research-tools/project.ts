@@ -5,6 +5,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 import { getExtensionCommandSpec } from "../../metadata/commands.mjs";
 import { resolveActiveLanguage, t, type FeynmanLanguage } from "../../metadata/i18n.mjs";
+import { openFeynmanPicker, type PickerItem } from "./picker.js";
 import { buildProjectAgentsTemplate, buildSessionLogsReadme } from "./project-scaffold.js";
 
 const ARTIFACT_DIRS = ["papers", "outputs", "experiments", "notes"];
@@ -18,28 +19,60 @@ const formatSize = (bytes: number, lang: FeynmanLanguage) => {
 	return `${lang === "pt-BR" ? value.replace(".", ",") : value}MB`;
 };
 
-async function collectArtifacts(cwd: string, lang: FeynmanLanguage): Promise<{ label: string; path: string }[]> {
-	const items: { label: string; path: string; mtime: number }[] = [];
-	const walk = async (current: string): Promise<void> => {
+const formatRelativeAge = (mtimeMs: number, lang: FeynmanLanguage): string => {
+	if (!mtimeMs) return "";
+	const seconds = Math.max(0, Math.floor((Date.now() - mtimeMs) / 1000));
+	if (seconds < 60) return t("now", "agora", lang);
+	const minutes = Math.floor(seconds / 60);
+	if (minutes < 60) return t(`${minutes}m ago`, `há ${minutes}min`, lang);
+	const hours = Math.floor(minutes / 60);
+	if (hours < 24) return t(`${hours}h ago`, `há ${hours}h`, lang);
+	const days = Math.floor(hours / 24);
+	return t(`${days}d ago`, `há ${days}d`, lang);
+};
+
+type ArtifactEntry = {
+	path: string;
+	dir: string;
+	title: string;
+	sizeLabel: string;
+	ageLabel: string;
+	mtime: number;
+};
+
+async function collectArtifacts(cwd: string, lang: FeynmanLanguage): Promise<ArtifactEntry[]> {
+	const items: ArtifactEntry[] = [];
+	const walk = async (dir: string, current: string): Promise<void> => {
 		const entries = await readdir(current, { withFileTypes: true }).catch(() => []);
 		for (const entry of entries) {
 			const full = join(current, entry.name);
 			if (entry.isDirectory()) {
-				await walk(full);
+				await walk(dir, full);
 			} else if (ARTIFACT_EXTS.has(entry.name.slice(entry.name.lastIndexOf(".")))) {
 				const rel = relative(cwd, full);
-				const head = await readFile(full, "utf8").then((c) => c.slice(0, 200)).catch(() => "");
+				const head = await readFile(full, "utf8").then((c) => c.slice(0, 240)).catch(() => "");
 				const title = head.match(/^#\s+(.+)/m)?.[1]?.trim() ?? "";
 				const info = await stat(full).catch(() => null);
-				items.push({ label: `${rel}${title ? ` — ${title}` : ""}  (${info ? formatSize(info.size, lang) : ""})`, path: rel, mtime: info?.mtimeMs ?? 0 });
+				const mtime = info?.mtimeMs ?? 0;
+				items.push({
+					path: rel,
+					dir,
+					title,
+					sizeLabel: info ? formatSize(info.size, lang) : "",
+					ageLabel: formatRelativeAge(mtime, lang),
+					mtime,
+				});
 			}
 		}
 	};
 	for (const dir of ARTIFACT_DIRS) {
 		const dirPath = resolvePath(cwd, dir);
-		if (await pathExists(dirPath)) await walk(dirPath);
+		if (await pathExists(dirPath)) await walk(dir, dirPath);
 	}
-	return items.sort((a, b) => b.mtime - a.mtime);
+	return items.sort((a, b) => {
+		const dirDiff = ARTIFACT_DIRS.indexOf(a.dir) - ARTIFACT_DIRS.indexOf(b.dir);
+		return dirDiff !== 0 ? dirDiff : b.mtime - a.mtime;
+	});
 }
 
 export function registerInitCommand(pi: ExtensionAPI): void {
@@ -77,8 +110,8 @@ export function registerOutputsCommand(pi: ExtensionAPI): void {
 		description: getExtensionCommandSpec("outputs", "en")?.description ?? "Browse all research artifacts (papers, outputs, experiments, notes).",
 		handler: async (_args, ctx) => {
 			const lang = resolveActiveLanguage();
-			const items = await collectArtifacts(ctx.cwd, lang);
-			if (items.length === 0) {
+			const artifacts = await collectArtifacts(ctx.cwd, lang);
+			if (artifacts.length === 0) {
 				return ctx.ui.notify(
 					t(
 						"No artifacts found. Use /lit, /draft, /review, or /deepresearch to create some.",
@@ -88,11 +121,23 @@ export function registerOutputsCommand(pi: ExtensionAPI): void {
 					"info",
 				);
 			}
-			const selected = await ctx.ui.select(
-				t(`Artifacts (${items.length})`, `Arquivos de pesquisa (${items.length})`, lang),
-				items.map((i) => i.label),
-			);
-			const match = selected ? items.find((i) => i.label === selected) : undefined;
+			const items: PickerItem<ArtifactEntry>[] = artifacts.map((entry) => {
+				const meta = [entry.sizeLabel, entry.ageLabel].filter(Boolean).join(" · ");
+				return {
+					value: entry,
+					label: entry.path,
+					description: entry.title || undefined,
+					badge: meta || undefined,
+					group: `${entry.dir}/`,
+					detail: `${entry.path}${entry.title ? ` — ${entry.title}` : ""}${meta ? `\n${meta}` : ""}`,
+				};
+			});
+			const match = await openFeynmanPicker<ArtifactEntry>(ctx, {
+				title: t(`Artifacts (${artifacts.length})`, `Arquivos de pesquisa (${artifacts.length})`, lang),
+				subtitle: t("Select a file to insert a read prompt into the editor.", "Escolha um arquivo para inserir o pedido de leitura no editor.", lang),
+				items,
+				lang,
+			});
 			if (match) ctx.ui.setEditorText(t(`read ${match.path}`, `Leia ${match.path}`, lang));
 		},
 	});

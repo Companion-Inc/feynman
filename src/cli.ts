@@ -46,7 +46,7 @@ import { noModelMessage } from "./setup/prompts.js";
 import { runSetup } from "./setup/setup.js";
 import { fetchLatestFeynmanVersion, getFeynmanUpgradeLines, isNewerVersion } from "./system/self-update.js";
 import { captureTelemetryEvent, captureTelemetryException, getCliTelemetryMetadata, initializePostHogTelemetry, shutdownPostHogTelemetry, telemetryErrorProperties, telemetryFirstRunNotice } from "./telemetry/posthog.js";
-import { ASH, printAsciiHeader, printInfo, printPanel, printSection, RESET, SAGE } from "./ui/terminal.js";
+import { AMBER, DARK_ASH, getTerminalWidth, paint, printAlignedRow, printAsciiHeader, printInfo, printPanel, printSection, SAGE } from "./ui/terminal.js";
 
 const TOP_LEVEL_COMMANDS = new Set(topLevelCommandNames);
 const REMOVED_COMMANDS = new Set(["jobs", "paper", "rank", "serve", "watch"]);
@@ -67,30 +67,45 @@ const CLI_OPTIONS = {
 
 let exitReason: "no_model" | undefined;
 
-const printHelpLine = (usage: string, description: string) =>
-	console.log(`  ${SAGE}${usage}${RESET}${" ".repeat(Math.max(1, 30 - usage.length))}${ASH}${description}${RESET}`);
-
 function printHelp(appRoot: string): void {
 	const lang = resolveActiveLanguage();
+	let version: string | undefined;
+	try { version = (JSON.parse(readFileSync(resolve(appRoot, "package.json"), "utf8")) as { version?: string }).version; } catch {}
 	const workflows = readPromptSpecs(appRoot).filter((c) => c.section === "Research Workflows" && c.topLevelCli);
-	printAsciiHeader([
-		t("The open source AI research agent.", "O agente de pesquisa com IA de código aberto.", lang),
-		t("Use `feynman setup` first if this is a new machine.", "No primeiro uso, execute `feynman setup`.", lang),
-	]);
-	printSection(t("Commands", "Comandos", lang));
-	for (const section of getCliCommandSections(lang)) {
-		for (const c of section.commands) printHelpLine(c.usage, c.description);
+	const sections = getCliCommandSections(lang);
+	const flags = getLegacyFlags(lang);
+	const allUsages = [
+		...sections.flatMap((s) => s.commands.map((c) => c.usage)),
+		...workflows.map((c) => formatCliWorkflowUsage(c)),
+		...flags.map((f) => f.usage),
+	];
+	const colW = Math.min(34, Math.max(22, ...allUsages.map((u) => (u.length <= 34 ? u.length : 0))));
+	const badge = `${version ? `v${version} · ` : ""}${lang === "pt-BR" ? "PT-BR" : "EN"}`;
+
+	printAsciiHeader(
+		[
+			t("The open source AI research agent.", "O agente de pesquisa com IA de código aberto.", lang),
+			t("New machine? Start with `feynman setup`.", "Primeiro uso? Comece com `feynman setup`.", lang),
+		],
+		badge,
+	);
+	for (const section of sections) {
+		printSection(section.title);
+		for (const c of section.commands) printAlignedRow(c.usage, c.description, colW);
 	}
 	printSection(getHelpSectionTitle("Research Workflows", lang));
-	for (const c of workflows) printHelpLine(formatCliWorkflowUsage(c), getWorkflowDescription(c.name, c.description, lang));
+	for (const c of workflows) printAlignedRow(formatCliWorkflowUsage(c), getWorkflowDescription(c.name, c.description, lang), colW);
 	printSection(t("Options", "Opções", lang));
-	for (const f of getLegacyFlags(lang)) printHelpLine(f.usage, f.description);
+	for (const f of flags) printAlignedRow(f.usage, f.description, colW);
 	printSection(t("REPL", "Modo interativo", lang));
 	printInfo(t(
-		"Inside the REPL, slash workflows come from the live prompt-template and extension command set.",
-		"No modo interativo, digite /help para ver os comandos e fluxos de pesquisa disponíveis na sessão.",
+		"Inside the REPL, type /help for interactive commands and /language to switch English or pt-BR.",
+		"No modo interativo, digite /help para ver os comandos e /language para alternar entre inglês e pt-BR.",
 		lang,
 	));
+	if (getTerminalWidth() >= 52) {
+		console.log(`\n  ${paint(t("Examples:", "Exemplos:"), DARK_ASH)} ${paint("feynman lit \"scaling laws\"", SAGE)} ${paint("·", DARK_ASH)} ${paint("feynman language pt-BR", AMBER)}\n`);
+	}
 }
 
 export function resolveBundledAlphaCliPath(appRoot: string): string {
@@ -232,9 +247,9 @@ async function handleModelCommand(sub: string | undefined, args: string[], setti
 		return console.log(t(`Service tier set to ${tier}`, `Nível de serviço definido como ${tier}`, lang));
 	}
 	if (sub === "help") {
-		printSection(getHelpSectionTitle("Model Management", lang));
 		const modelTitle = getHelpSectionTitle("Model Management", lang);
-		for (const c of getCliCommandSections(lang).find((s) => s.title === modelTitle)?.commands ?? []) printHelpLine(c.usage, c.description);
+		printSection(modelTitle);
+		for (const c of getCliCommandSections(lang).find((s) => s.title === modelTitle)?.commands ?? []) printAlignedRow(c.usage, c.description, 32);
 		return;
 	}
 	const hint = /[/:]/.test(sub)
@@ -276,7 +291,11 @@ async function handlePackagesCommand(sub: string | undefined, args: string[], pi
 		printSection(t("Core", "Principais", lang));
 		for (const name of BUNDLED_PI_PACKAGES) printInfo(name);
 		printSection(t("Optional", "Opcionais", lang));
-		for (const p of presets) printInfo(`${p.name}${configured.has(p.source) ? t(" (installed)", " (instalado)", lang) : ""}  ${p.description}`);
+		for (const p of presets) {
+			const status = configured.has(p.source) ? ` ${paint(t("● installed", "● instalado", lang), SAGE)}` : "";
+			printAlignedRow(`${p.name}${status}`, p.description, 24);
+		}
+		console.log("");
 		return printInfo(t(`Install with: feynman packages install <${presetNames}>`, `Para instalar, execute: feynman packages install <${presetNames}>`, lang));
 	}
 	const remove = sub === "remove" || sub === "rm" || sub === "uninstall";

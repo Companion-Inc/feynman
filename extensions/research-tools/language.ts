@@ -14,6 +14,7 @@ import {
 	t,
 	type FeynmanLanguage,
 } from "../../metadata/i18n.mjs";
+import { openFeynmanPicker } from "./picker.js";
 
 const settingsPathForAgent = () => resolve(getAgentDir(), "settings.json");
 
@@ -21,6 +22,9 @@ export function applyLanguageIndicators(ctx: ExtensionContext, lang = resolveAct
 	if (!ctx.hasUI || ctx.mode !== "tui") return;
 	ctx.ui.setWorkingMessage(t("Working", "Processando", lang));
 	ctx.ui.setHiddenThinkingLabel(t("Thinking...", "Pensando...", lang));
+	if (typeof ctx.ui.setStatus === "function") {
+		ctx.ui.setStatus("feynman-lang", lang === "pt-BR" ? "PT-BR" : undefined);
+	}
 }
 
 export function applyAgentLanguageSection(
@@ -94,16 +98,22 @@ export function registerLanguageCommand(pi: ExtensionAPI): void {
 					ctx.ui.notify(`${LANGUAGE_LABELS[current]} (${current})`, "info");
 					return;
 				}
-				const options = SUPPORTED_LANGUAGES.map((code) => ({
-					code,
-					label: formatLanguageOptionLabel(code, current),
-				}));
-				const selected = await ctx.ui.select(
-					t("Select interface language", "Escolha o idioma da interface", current),
-					options.map((o) => o.label),
-				);
-				if (!selected) return;
-				target = options.find((o) => o.label === selected)?.code;
+				target = await openFeynmanPicker<FeynmanLanguage>(ctx, {
+					title: t("Interface Language", "Idioma da interface", current),
+					subtitle: t("Updates UI chrome and default reply language immediately.", "Atualiza a interface e o idioma padrão das respostas na hora.", current),
+					searchable: false,
+					initialValue: current,
+					lang: current,
+					items: SUPPORTED_LANGUAGES.map((code) => ({
+						value: code,
+						label: LANGUAGE_LABELS[code],
+						description: code,
+						badge: code === current ? t("current", "atual", current) : undefined,
+						detail: code === "en"
+							? t("English CLI, header, pickers, error hints, and replies.", "Interface, cabeçalho, menus, avisos e respostas em inglês.", current)
+							: t("Brazilian Portuguese CLI, header, pickers, error hints, and default replies.", "Interface, cabeçalho, menus, avisos e respostas padrão em português do Brasil.", current),
+					})),
+				});
 				if (!target) return;
 			} else if (trimmed.toLowerCase() === "unset" || trimmed.toLowerCase() === "clear" || trimmed.toLowerCase() === "default") {
 				const effective = setConfiguredLanguage(settingsPath, undefined);

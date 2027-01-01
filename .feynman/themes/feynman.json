@@ -4,17 +4,18 @@
   "vars": {
     "ink": "#d3c6aa",
     "paper": "#2d353b",
-    "paper2": "#343f44",
+    "paper2": "#323c42",
     "paper3": "#3a464c",
     "panel": "#374247",
-    "stone": "#9da9a0",
-    "ash": "#859289",
-    "darkAsh": "#5c6a72",
+    "stone": "#a5b2a8",
+    "ash": "#93a198",
+    "darkAsh": "#68777f",
     "sage": "#a7c080",
     "teal": "#7fbbb3",
+    "amber": "#dbbc7f",
     "rose": "#e67e80",
     "violet": "#d699b6",
-    "selection": "#425047",
+    "selection": "#435349",
     "successBg": "#2f3b32",
     "errorBg": "#3b3135"
   },
@@ -25,7 +26,7 @@
     "borderMuted": "darkAsh",
     "success": "sage",
     "error": "rose",
-    "warning": "stone",
+    "warning": "amber",
     "muted": "stone",
     "dim": "ash",
     "text": "ink",
@@ -36,7 +37,7 @@
     "userMessageText": "",
     "customMessageBg": "paper2",
     "customMessageText": "",
-    "customMessageLabel": "stone",
+    "customMessageLabel": "teal",
     "toolPendingBg": "paper2",
     "toolSuccessBg": "successBg",
     "toolErrorBg": "errorBg",
@@ -48,9 +49,9 @@
     "mdLinkUrl": "ash",
     "mdCode": "teal",
     "mdCodeBlock": "ink",
-    "mdCodeBlockBorder": "stone",
+    "mdCodeBlockBorder": "darkAsh",
     "mdQuote": "stone",
-    "mdQuoteBorder": "stone",
+    "mdQuoteBorder": "teal",
     "mdHr": "darkAsh",
     "mdListBullet": "sage",
 
@@ -58,12 +59,12 @@
     "toolDiffRemoved": "rose",
     "toolDiffContext": "stone",
 
-    "syntaxComment": "stone",
+    "syntaxComment": "ash",
     "syntaxKeyword": "sage",
     "syntaxFunction": "teal",
     "syntaxVariable": "ink",
     "syntaxString": "sage",
-    "syntaxNumber": "teal",
+    "syntaxNumber": "amber",
     "syntaxType": "violet",
     "syntaxOperator": "ink",
     "syntaxPunctuation": "stone",
@@ -72,14 +73,14 @@
     "thinkingMinimal": "ash",
     "thinkingLow": "teal",
     "thinkingMedium": "sage",
-    "thinkingHigh": "violet",
+    "thinkingHigh": "amber",
     "thinkingXhigh": "rose",
 
-    "bashMode": "sage"
+    "bashMode": "amber"
   },
   "export": {
     "pageBg": "#2d353b",
-    "cardBg": "#343f44",
+    "cardBg": "#323c42",
     "infoBg": "#374247"
   }
 }

@@ -10,7 +10,7 @@ import {
 	type PiWebAccessConfig,
 	type PiWebSearchProvider,
 } from "../pi/web-access.js";
-import { printInfo } from "../ui/terminal.js";
+import { printInfo, printKeyValue } from "../ui/terminal.js";
 
 export const searchSetUsage = (lang = resolveActiveLanguage()): string =>
 	t(
@@ -20,38 +20,34 @@ export const searchSetUsage = (lang = resolveActiveLanguage()): string =>
 	);
 
 export function printSearchStatus(status = getPiWebAccessStatus(), lang = resolveActiveLanguage()): void {
-	const lines = [
-		t("Managed by: pi-web-access", "Gerenciado por: pi-web-access", lang),
-		t(`Search route: ${status.routeLabel}`, `Rota de busca: ${status.routeLabel}`, lang),
-		t(`Request route: ${status.requestProvider}`, `Rota de requisições: ${status.requestProvider}`, lang),
-		t(`Search workflow: ${status.workflow}`, `Fluxo de busca: ${status.workflow === "none" ? "nenhum" : status.workflow}`, lang),
-		t(`Saved API keys: ${status.configuredKeys.join(", ") || "none"}`, `Chaves de API salvas: ${status.configuredKeys.join(", ") || "nenhuma"}`, lang),
-		t(
-			`Gemini browser fallback: ${status.geminiBrowserEnabled ? "enabled" : "disabled"}`,
-			`Fallback do Gemini no navegador: ${status.geminiBrowserEnabled ? "ativado" : "desativado"}`,
+	printKeyValue(t("Managed by", "Gerenciado por", lang), "pi-web-access", { status: "muted", inline: true });
+	printKeyValue(t("Search route", "Rota de busca", lang), status.routeLabel, { status: "ok", inline: true });
+	printKeyValue(t("Request route", "Rota de requisições", lang), status.requestProvider, { status: "muted", inline: true });
+	printKeyValue(t("Search workflow", "Fluxo de busca", lang), status.workflow === "none" ? t("none", "nenhum", lang) : status.workflow, { status: "muted", inline: true });
+	printKeyValue(t("Saved API keys", "Chaves de API salvas", lang), status.configuredKeys.join(", ") || t("none", "nenhuma", lang), { status: status.configuredKeys.length > 0 ? "ok" : "muted", inline: true });
+	printKeyValue(
+		t("Gemini browser fallback", "Fallback do Gemini no navegador", lang),
+		status.geminiBrowserEnabled ? t("enabled", "ativado", lang) : t("disabled", "desativado", lang),
+		{ status: "muted", inline: true },
+	);
+	if (status.geminiBrowserEnabled && status.chromeProfile) {
+		printKeyValue(t("Gemini browser profile", "Perfil do navegador para o Gemini", lang), status.chromeProfile, { status: "muted", inline: true });
+	}
+	printKeyValue(
+		t("Config path", "Arquivo de configuração", lang),
+		`${status.configPath}${status.configExists ? "" : t(" (not created yet)", " (ainda não criado)", lang)}`,
+		{ status: status.configExists ? "ok" : "warn", inline: true },
+	);
+	if (!status.configExists) {
+		console.log("");
+		printInfo(t("Not configured yet. Run one of:", "A busca ainda não está configurada. Execute um destes comandos:", lang));
+		printInfo("  feynman search set auto");
+		printInfo(t(
+			"  feynman search set <provider> <api-key>   (for example exa, brave, tavily, perplexity)",
+			"  feynman search set <provedor> <chave-de-api>   (por exemplo, exa, brave, tavily, perplexity)",
 			lang,
-		),
-		...(status.geminiBrowserEnabled && status.chromeProfile
-			? [t(`Gemini browser profile: ${status.chromeProfile}`, `Perfil do navegador para o Gemini: ${status.chromeProfile}`, lang)]
-			: []),
-		t(
-			`Config path: ${status.configPath}${status.configExists ? "" : " (not created yet)"}`,
-			`Arquivo de configuração: ${status.configPath}${status.configExists ? "" : " (ainda não criado)"}`,
-			lang,
-		),
-		...(!status.configExists
-			? [
-					t("Not configured yet. Run one of:", "A busca ainda não está configurada. Execute um destes comandos:", lang),
-					"  feynman search set auto",
-					t(
-						"  feynman search set <provider> <api-key>   (for example exa, brave, tavily, perplexity)",
-						"  feynman search set <provedor> <chave-de-api>   (por exemplo, exa, brave, tavily, perplexity)",
-						lang,
-					),
-				]
-			: []),
-	];
-	for (const line of lines) printInfo(line);
+		));
+	}
 }
 
 export function setSearchProvider(provider: string, apiKey?: string, configPath = getPiWebSearchConfigPath()): void {

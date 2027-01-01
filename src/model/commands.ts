@@ -6,7 +6,7 @@ import { resolveActiveLanguage, t } from "../../metadata/i18n.mjs";
 import { flushGlobalSettingsWithRetry, openGlobalSettings } from "../pi/settings.js";
 import { promptChoice, promptSecret, promptSelect, promptText, SetupCancelledError, validateApiKeyInput } from "../setup/prompts.js";
 import { openUrl } from "../system/open-url.js";
-import { printInfo, printSection, printSuccess, printWarning } from "../ui/terminal.js";
+import { paint, printInfo, printSection, printSuccess, printWarning, SAGE, TEAL } from "../ui/terminal.js";
 import { MODEL_API_KEY_PROVIDERS, type ApiKeyProviderInfo } from "./api-key-providers.js";
 import { authMessage } from "./auth-messages.js";
 import { buildModelStatusSnapshotFromRecords, chooseRecommendedModel, getAuthenticatedModelRecords, getAvailableModelRecords, getSupportedModelRecords, isProClassModelSpec } from "./catalog.js";
@@ -196,16 +196,30 @@ export async function printModelList(settingsPath: string, authPath: string): Pr
 		for (const line of status.guidance) printInfo(line);
 		return;
 	}
-	let lastProvider: string | undefined;
+	const grouped = new Map<string, string[]>();
 	for (const spec of status.availableModels) {
-		const [provider] = spec.split("/", 1);
-		if (provider !== lastProvider) { lastProvider = provider; printSection(provider!); }
-		const markers = [
-			spec === status.current ? t("current", "atual", lang) : undefined,
-			spec === status.recommended ? t("recommended", "recomendado", lang) : undefined,
-		].filter(Boolean);
-		printInfo(`${spec}${markers.length > 0 ? ` (${markers.join(", ")})` : ""}`);
+		const provider = spec.split("/", 1)[0]!;
+		const list = grouped.get(provider) ?? [];
+		list.push(spec);
+		grouped.set(provider, list);
 	}
+	for (const [provider, specs] of grouped) {
+		printSection(`${provider} (${specs.length})`);
+		for (const spec of specs) {
+			const markers = [
+				spec === status.current ? paint(`● ${t("current", "atual", lang)}`, SAGE) : undefined,
+				spec === status.recommended ? paint(`★ ${t("recommended", "recomendado", lang)}`, TEAL) : undefined,
+			].filter(Boolean);
+			const markerText = markers.length > 0 ? `  ${markers.join("  ")}` : "";
+			printInfo(`${spec === status.current ? paint(spec, SAGE) : spec}${markerText}`);
+		}
+	}
+	console.log("");
+	printInfo(t(
+		"Switch default with `feynman model set <provider/model>`.",
+		"Troque o modelo padrão com `feynman model set <provedor/modelo>`.",
+		lang,
+	));
 }
 
 export async function authenticateModelProvider(authPath: string, settingsPath?: string): Promise<boolean> {

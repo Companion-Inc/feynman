@@ -10,6 +10,7 @@ import {
 	readPromptSpecs,
 } from "../../metadata/commands.mjs";
 import { resolveActiveLanguage, t } from "../../metadata/i18n.mjs";
+import { openFeynmanPicker, type PickerItem } from "./picker.js";
 import { APP_ROOT } from "./shared.js";
 
 const SECTION_ORDER = ["Research Workflows", "Project & Session", "Setup", "Agents & Delegation", "Live Package Commands"];
@@ -55,13 +56,23 @@ export function registerHelpCommand(pi: ExtensionAPI): void {
 		description: getExtensionCommandSpec("help", "en")?.description ?? "Show grouped Feynman commands and prefill the editor with a selected command.",
 		handler: async (_args, ctx) => {
 			const lang = resolveActiveLanguage();
-			const items = buildHelpSections(pi, lang).flatMap((s) => [
-				`--- ${s.title} ---`,
-				...s.commands.map((c) => `${c.usage} — ${c.description}`),
-			]);
-			const selected = await ctx.ui.select(t("Feynman Help", "Ajuda do Feynman", lang), items);
-			if (!selected || selected.startsWith("---")) return;
-			const usage = selected.split(" — ")[0]!;
+			const sections = buildHelpSections(pi, lang);
+			const items: PickerItem<string>[] = sections.flatMap((section) =>
+				section.commands.map((cmd) => ({
+					value: cmd.usage,
+					label: cmd.usage,
+					description: cmd.description,
+					group: section.title,
+					detail: cmd.description ? `${cmd.usage} — ${cmd.description}` : cmd.usage,
+				})),
+			);
+			const usage = await openFeynmanPicker(ctx, {
+				title: t("Feynman Help", "Ajuda do Feynman", lang),
+				subtitle: t("Select a command to insert it into the editor.", "Escolha um comando para inseri-lo no editor.", lang),
+				items,
+				lang,
+			});
+			if (!usage) return;
 			ctx.ui.setEditorText(usage);
 			ctx.ui.notify(t(`Prefilled ${usage}`, `Comando inserido no editor: ${usage}`, lang), "info");
 		},
