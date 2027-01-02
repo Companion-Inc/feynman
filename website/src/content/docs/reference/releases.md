@@ -7,6 +7,10 @@ order: 4
 
 This page summarizes what changed in recent Feynman releases. GitHub releases use the same version-specific notes from the repository `RELEASES.md` file.
 
+## v0.5.96 - 2027-01-02
+
+- **pi-btw 0.12.0.** Updates `/btw` side conversations to 0.12.0, adding a persistent default BTW model configured via `model` (`{"provider": "...", "id": "..."}`) in `~/.feynman/agent/btw.json` or a trusted project's `.pi/btw.json`. Precedence is session `/btw:model` override, then `btw.json` default, then the main thread's model; `/btw:model` reports where the active model comes from, `/btw:model clear` returns to the default, and unknown models, missing credentials, or unreadable `btw.json` files fall back with a warning.
+
 ## v0.5.95 - 2026-12-31
 
 - **Security and audit updates.** Updates transitive `ws` to `8.23.4` (resolving high-severity DoS advisories [GHSA-rx28-c24h-x234](https://github.com/advisories/GHSA-rx28-c24h-x234), [GHSA-w7p6-25gg-jppr](https://github.com/advisories/GHSA-w7p6-25gg-jppr), [GHSA-8862-65x6-997w](https://github.com/advisories/GHSA-8862-65x6-997w), and [GHSA-25qv-j4h4-x525](https://github.com/advisories/GHSA-25qv-j4h4-x525) in locked standalone release bundles) and `@isaacs/nonrecursive-glob-match` to `1.1.14` (resolving [GHSA-69rp-mmxg-f33g](https://github.com/advisories/GHSA-69rp-mmxg-f33g)), and strictly scopes [GHSA-69rp-mmxg-f33g](https://github.com/advisories/GHSA-69rp-mmxg-f33g) and [GHSA-x3pc-7mcg-p4r2](https://github.com/advisories/GHSA-x3pc-7mcg-p4r2) in the root audit check to Pi 1.12.0's pinned `minimatch` `11.0.13` copy until Pi updates to `minimatch` `>= 11.0.25`.
