@@ -1,57 +1,119 @@
-import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { readdir } from "node:fs/promises";
-import { cpus, homedir, totalmem } from "node:os";
+import { homedir } from "node:os";
 import { resolve as resolvePath } from "node:path";
 
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { getTerminalColorMode, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
-import { readPromptSpecs } from "../../metadata/commands.mjs";
-import { APP_ROOT, FEYNMAN_AGENT_LOGO, FEYNMAN_VERSION } from "./shared.js";
+import { FEYNMAN_ASCII_LOGO, renderFeynmanGradientLogo } from "../../logo.mjs";
+import { getWorkflowDescription, readPromptSpecs } from "../../metadata/commands.mjs";
+import { onLanguageChange, resolveActiveLanguage, t, type FeynmanLanguage } from "../../metadata/i18n.mjs";
+import { APP_ROOT, FEYNMAN_VERSION } from "./shared.js";
 
-type SystemResources = { cpu: string; cores: number; ramTotal: string; ramFree: string; gpu: string | null; docker: boolean };
-const DESC_PREFIXES = ["run a ", "run an ", "set up a ", "build a ", "build the ", "turn ", "design the ", "produce a ", "compare ", "simulate ", "inspect ", "write a ", "plan or execute a ", "prepare a "];
-let cachedResources: SystemResources | null = null;
-
-const formatHeaderPath = (p: string) => { const h = homedir(); return p.startsWith(h) ? `~${p.slice(h.length)}` : p; };
-const truncateVisible = (t: string, max: number) => (visibleWidth(t) <= max ? t : truncateToWidth(t, max, max <= 3 ? "" : "..."));
-const padRight = (t: string, w: number) => { const c = truncateVisible(t, w); return `${c}${" ".repeat(Math.max(0, w - visibleWidth(c)))}`; };
-const shortDescription = (desc: string) => {
-	const prefix = DESC_PREFIXES.find((p) => desc.toLowerCase().startsWith(p));
-	return prefix ? desc.slice(prefix.length) : desc;
+const formatHeaderPath = (p: string) => {
+	const h = homedir();
+	return p === h ? "~" : p.startsWith(`${h}/`) || p.startsWith(`${h}\\`) ? `~${p.slice(h.length)}` : p;
+};
+const truncateVisible = (text: string, max: number) =>
+	max <= 0 ? "" : visibleWidth(text) <= max ? text : truncateToWidth(text, max, max <= 3 ? "" : "…");
+const padRight = (text: string, w: number) => {
+	const c = truncateVisible(text, w);
+	return `${c}${" ".repeat(Math.max(0, w - visibleWidth(c)))}`;
 };
 
+const COMPACT_WORKFLOW_SUMMARIES: Record<string, [string, string]> = {
+	audit: ["Compare paper claims vs public code", "Afirmações do artigo vs código público"],
+	autoresearch: ["Bounded experiment loop against benchmarks", "Ciclo limitado de experimentos"],
+	compare: ["Source comparison matrix & confidence", "Matriz de comparação de fontes"],
+	deepresearch: ["Planned investigation with inline citations", "Investigação planejada com citações"],
+	draft: ["Paper-style draft from research findings", "Rascunho em formato de artigo"],
+	lit: ["Literature review, consensus & open gaps", "Revisão de literatura e lacunas"],
+	recipe: ["Ranked ML training recipes & code", "Receitas ranqueadas de treino de ML"],
+	replicate: ["Step-by-step paper replication plan", "Plano de reprodução de artigo"],
+	review: ["Critique with severity & revision plan", "Crítica com gravidade e plano de revisão"],
+	summarize: ["Summarize paper, repo, or PDF", "Resumo de artigo, repositório ou PDF"],
+};
+
+function shortDescription(rawName: string, desc: string, lang: FeynmanLanguage): string {
+	const summary = COMPACT_WORKFLOW_SUMMARIES[rawName];
+	if (summary) return t(summary[0], summary[1], lang);
+	return desc.replace(/\.$/, "");
+}
+
 function wrapWords(text: string, maxW: number): string[] {
+	if (maxW <= 0) return [""];
 	const lines: string[] = [];
 	let cur = "";
-	for (let word of text.split(" ")) {
-		if (visibleWidth(word) > maxW) { if (cur) { lines.push(cur); cur = ""; } word = truncateToWidth(word, maxW, maxW > 3 ? "…" : ""); }
-		const test = cur ? `${cur} ${word}` : word;
-		if (cur && visibleWidth(test) > maxW) { lines.push(cur); cur = word; } else cur = test;
+	for (let word of text.split(/\s+/).filter(Boolean)) {
+		if (visibleWidth(word) > maxW) {
+			if (cur) { lines.push(cur); cur = ""; }
+			word = truncateVisible(word, maxW);
+		}
+		const candidate = cur ? `${cur} ${word}` : word;
+		if (cur && visibleWidth(candidate) > maxW) {
+			lines.push(cur);
+			cur = word;
+		} else {
+			cur = candidate;
+		}
 	}
 	if (cur) lines.push(cur);
-	return lines.length ? lines : [""];
+	return lines.length > 0 ? lines : [""];
 }
 
-function getCurrentModelLabel(ctx: ExtensionContext): string {
+function getCurrentModelLabel(ctx: ExtensionContext, lang: FeynmanLanguage): string {
 	if (ctx.model) return `${ctx.model.provider}/${ctx.model.id}`;
 	const branch = ctx.sessionManager.getBranch();
-	for (let i = branch.length - 1; i >= 0; i -= 1) if (branch[i]!.type === "model_change") return `${(branch[i] as any).provider}/${(branch[i] as any).modelId}`;
-	return "not set";
+	for (let i = branch.length - 1; i >= 0; i -= 1) {
+		if (branch[i]!.type === "model_change") {
+			return `${(branch[i] as any).provider}/${(branch[i] as any).modelId}`;
+		}
+	}
+	return t("not set", "não definido", lang);
 }
 
-function getRecentActivitySummary(ctx: ExtensionContext): string {
+function formatSessionLabel(ctx: ExtensionContext): string {
+	const named = ctx.sessionManager.getSessionName()?.trim();
+	if (named) return named;
+	const id = ctx.sessionManager.getSessionId() ?? "";
+	return id.length > 12 ? id.slice(0, 8) : id || "—";
+}
+
+function readActiveServiceTier(): string | undefined {
+	const fromEnv = process.env.FEYNMAN_SERVICE_TIER?.trim().toLowerCase();
+	if (fromEnv) return fromEnv;
+	try {
+		const raw = readFileSync(resolvePath(getAgentDir(), "settings.json"), "utf8").replace(/^\uFEFF/, "");
+		const parsed = JSON.parse(raw) as { serviceTier?: unknown };
+		return typeof parsed?.serviceTier === "string" && parsed.serviceTier.trim() ? parsed.serviceTier.trim() : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+function getRecentActivitySummary(ctx: ExtensionContext, lang: FeynmanLanguage): string {
 	const branch = ctx.sessionManager.getBranch();
 	for (let i = branch.length - 1; i >= 0; i -= 1) {
 		const entry = branch[i]!;
 		if (entry.type !== "message") continue;
 		const msg = (entry as any).message;
 		const content = msg?.content;
+		const toolWord = t("tool", "ferramenta", lang);
 		const raw = typeof content === "string" ? content : Array.isArray(content)
-			? content.map((it: any) => (it?.type === "text" && typeof it.text === "string" ? it.text : it?.type === "toolCall" ? `[${typeof it.name === "string" ? it.name : "tool"}]` : "")).filter(Boolean).join(" ")
+			? content.map((it: any) => (it?.type === "text" && typeof it.text === "string" ? it.text : it?.type === "toolCall" ? `[${typeof it.name === "string" ? it.name : toolWord}]` : "")).filter(Boolean).join(" ")
 			: "";
 		const text = raw.replace(/\s+/g, " ").trim();
-		if (text) return `${msg.role === "assistant" ? "agent" : msg.role === "user" ? "you" : msg.role}: ${text}`;
+		if (text) {
+			const role = msg.role === "assistant"
+				? t("agent", "agente", lang)
+				: msg.role === "user"
+					? t("you", "você", lang)
+					: msg.role === "toolResult"
+						? t("result", "resultado", lang)
+						: msg.role;
+			return `${role}: ${text}`;
+		}
 	}
 	return "";
 }
@@ -67,103 +129,200 @@ async function buildAgentCatalogSummary(): Promise<{ agents: string[]; chains: s
 	return { agents: agents.sort(), chains: chains.sort() };
 }
 
-function detectSystemResources(): SystemResources {
-	if (cachedResources) return cachedResources;
-	cachedResources = { cpu: "", cores: cpus().length, ramTotal: `${Math.round(totalmem() / 1024 ** 3)}GB`, ramFree: "", gpu: null, docker: false };
-	try { if (process.platform === "darwin") cachedResources.cpu = execSync("sysctl -n machdep.cpu.brand_string 2>/dev/null", { encoding: "utf8", timeout: 1000 }).trim(); } catch {}
-	try { execSync(process.platform === "win32" ? "where docker" : "command -v docker", { timeout: 500, stdio: "ignore" }); cachedResources.docker = true; } catch {}
-	return cachedResources;
-}
-
 export function getResearchWorkflows(pi: Pick<ExtensionAPI, "getCommands">, appRoot = APP_ROOT) {
 	const names = new Set(readPromptSpecs(appRoot).map((s) => s.name));
-	return pi.getCommands().filter((c) => c.source === "prompt" && names.has(c.name)).map((c) => ({ name: `/${c.name}`, description: c.description ?? "" })).sort((a, b) => a.name.localeCompare(b.name));
+	return pi.getCommands()
+		.filter((c) => c.source === "prompt" && names.has(c.name))
+		.map((c) => ({ rawName: c.name, name: `/${c.name}`, description: c.description ?? "" }))
+		.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export function installFeynmanHeader(pi: ExtensionAPI, ctx: ExtensionContext, cache: { agentSummaryPromise?: Promise<{ agents: string[]; chains: string[] }> }): void | Promise<void> {
+function getLogoLines(): string[] {
+	if (process.env.NO_COLOR !== undefined && process.env.NO_COLOR !== "") {
+		return [...FEYNMAN_ASCII_LOGO];
+	}
+	if (!process.stdout.isTTY && !(process.env.FORCE_COLOR !== undefined && process.env.FORCE_COLOR !== "0")) {
+		return [...FEYNMAN_ASCII_LOGO];
+	}
+	try {
+		return renderFeynmanGradientLogo({ colorMode: getTerminalColorMode() });
+	} catch {
+		return renderFeynmanGradientLogo({ colorMode: "truecolor" });
+	}
+}
+
+export function installFeynmanHeader(
+	pi: ExtensionAPI,
+	ctx: ExtensionContext,
+	cache: { agentSummaryPromise?: Promise<{ agents: string[]; chains: string[] }>; unsubscribeLanguage?: () => void },
+): void | Promise<void> {
 	if (!ctx.hasUI) return;
 	cache.agentSummaryPromise ??= buildAgentCatalogSummary();
 	return cache.agentSummaryPromise.then((agentData) => {
-		const resources = detectSystemResources();
 		const workflows = getResearchWorkflows(pi).filter((wf) => wf.name !== "/log");
-		const toolCount = pi.getAllTools().length, commandCount = pi.getCommands().length, agentCount = agentData.agents.length + agentData.chains.length;
-		const activitySnapshot = getRecentActivitySummary(ctx);
-		const sysSummary = [`${resources.cores} cores`, resources.ramTotal, ...(resources.docker ? ["docker"] : [])].join(" · ");
+		const toolCount = pi.getAllTools().length;
+		const agentCount = agentData.agents.length + agentData.chains.length;
 
-		ctx.ui.setHeader((_tui, theme) => ({
-			render(width: number): string[] {
-				const cardW = Math.min(Math.max(width - 2, 1), 120), innerW = Math.max(cardW - 2, 0), contentW = Math.max(innerW - 2, 0);
-				const outerPad = " ".repeat(Math.max(0, Math.floor((width - cardW) / 2)));
-				const lines: string[] = [];
-				const push = (...items: string[]) => { for (const line of items) lines.push(`${outerPad}${line}`); };
-				const border = (ch: string) => theme.fg("borderMuted", ch);
-				const row = (content: string) => `${border("│")} ${padRight(content, contentW)} ${border("│")}`;
-				const sep = () => `${border("├")}${border("─".repeat(innerW))}${border("┤")}`;
-				const modelLabel = getCurrentModelLabel(ctx);
-				const sessionId = ctx.sessionManager.getSessionName()?.trim() || ctx.sessionManager.getSessionId();
-				const dirLabel = formatHeaderPath(ctx.cwd);
+		cache.unsubscribeLanguage?.();
+		let requestRender: (() => void) | undefined;
+		cache.unsubscribeLanguage = onLanguageChange(() => {
+			requestRender?.();
+		});
 
-				push("");
-				if (cardW >= 70) {
-					const logoOffset = " ".repeat(Math.max(0, Math.floor((cardW - Math.max(...FEYNMAN_AGENT_LOGO.map((l) => l.length))) / 2)));
-					for (const l of FEYNMAN_AGENT_LOGO) push(theme.fg("accent", theme.bold(`${logoOffset}${truncateVisible(l, cardW)}`)));
-					push("");
-				}
-				const versionTag = ` v${FEYNMAN_VERSION} `, gap = Math.max(0, innerW - versionTag.length), gapL = Math.floor(gap / 2);
-				push(border(`╭${"─".repeat(gapL)}`) + theme.fg("dim", versionTag) + border(`${"─".repeat(gap - gapL)}╮`));
+		ctx.ui.setHeader((tui, theme) => {
+			requestRender = () => tui?.requestRender?.();
+			return {
+				render(width: number): string[] {
+					if (width <= 0) return [];
+					if (width < 20) {
+						return [truncateVisible(`◈ feynman v${FEYNMAN_VERSION}`, width)];
+					}
+					const lang = resolveActiveLanguage();
+					const cardW = Math.min(width, 124);
+					const innerW = Math.max(cardW - 2, 0);
+					const padX = cardW >= 72 ? 2 : 1;
+					const contentW = Math.max(innerW - padX * 2, 0);
+					const sidePad = " ".repeat(padX);
+					const b = (ch: string) => theme.fg("borderMuted", ch);
+					const row = (content: string) => `${b("│")}${sidePad}${padRight(content, contentW)}${sidePad}${b("│")}`;
+					const emptyRow = () => `${b("│")}${" ".repeat(innerW)}${b("│")}`;
+					const outerOffset = " ".repeat(Math.max(0, Math.floor((width - cardW) / 2)));
+					const pushOut = (lines: string[], line: string) => lines.push(`${outerOffset}${line}`);
 
-				if (contentW >= 70) {
-					const leftW = Math.min(38, Math.floor(contentW * 0.35)), rightW = contentW - leftW - 3, descW = Math.max(10, rightW - 18), leftValueW = Math.max(1, leftW - 11);
-					const leftLines: string[] = [""];
-					const pushLabeled = (label: string, value: string, color: "text" | "dim") => {
-						const wrapped = wrapWords(value, leftValueW);
-						leftLines.push(`${theme.fg("dim", label.padEnd(10))} ${theme.fg(color, wrapped[0]!)}`, ...wrapped.slice(1).map((l) => `${" ".repeat(11)}${theme.fg(color, l)}`));
-					};
-					pushLabeled("model", modelLabel, "text");
-					pushLabeled("directory", dirLabel, "text");
-					pushLabeled("session", sessionId, "dim");
-					leftLines.push("");
-					pushLabeled("system", sysSummary, "dim");
-					leftLines.push("", theme.fg("dim", `${toolCount} tools · ${agentCount} agents`));
-					for (const [heading, items] of [["Agents", agentData.agents], ["Chains", agentData.chains]] as const) {
-						if (items.length) leftLines.push("", theme.fg("accent", theme.bold(heading)), ...wrapWords(items.join(", "), leftW).map((l) => theme.fg("dim", l)));
-					}
-					if (activitySnapshot) {
-						const trimmed = visibleWidth(activitySnapshot) > leftW * 2 ? truncateToWidth(activitySnapshot, leftW * 2, "…") : activitySnapshot;
-						leftLines.push("", theme.fg("accent", theme.bold("Last Activity")), ...wrapWords(trimmed, leftW).map((l) => theme.fg("dim", l)));
-					}
-					const rightLines: string[] = ["", theme.fg("accent", theme.bold("Research Workflows"))];
-					for (const wf of workflows) {
-						for (const [idx, line] of wrapWords(shortDescription(wf.description), descW).entries()) {
-							rightLines.push(`${idx === 0 ? theme.fg("accent", padRight(wf.name, 16)) : " ".repeat(16)} ${theme.fg("dim", line)}`);
-						}
-					}
-					for (let i = 0; i < Math.max(leftLines.length, rightLines.length); i++) {
-						push(row(`${padRight(leftLines[i] ?? "", leftW)}${border(" │ ")}${padRight(rightLines[i] ?? "", rightW)}`));
-					}
-				} else {
-					const valW = Math.max(1, contentW - 11), empty = `${border("│")}${" ".repeat(innerW)}${border("│")}`;
-					push(
-						empty,
-						row(`${theme.fg("dim", "model".padEnd(10))} ${theme.fg("text", truncateVisible(modelLabel, valW))}`),
-						row(`${theme.fg("dim", "directory".padEnd(10))} ${theme.fg("text", truncateVisible(dirLabel, valW))}`),
-						row(`${theme.fg("dim", "session".padEnd(10))} ${theme.fg("dim", truncateVisible(sessionId, valW))}`),
-						row(theme.fg("dim", truncateVisible(sysSummary, contentW))),
-						row(theme.fg("dim", truncateVisible(`${toolCount} tools · ${agentCount} agents · ${commandCount} commands`, contentW))),
-						empty, sep(), row(theme.fg("accent", theme.bold("Research Workflows"))),
+					const modelLabel = getCurrentModelLabel(ctx, lang);
+					const dirLabel = formatHeaderPath(ctx.cwd);
+					const sessionLabel = formatSessionLabel(ctx);
+					const serviceTier = readActiveServiceTier();
+					const activitySnapshot = getRecentActivitySummary(ctx, lang);
+					const workflowHeading = t("Research Workflows", "Fluxos de pesquisa", lang);
+					const modelKey = t("model", "modelo", lang);
+					const dirKey = t("folder", "pasta", lang);
+					const sessionKey = t("session", "sessão", lang);
+					const agentsKey = t("agents", "agentes", lang);
+					const lastKey = t("last", "última", lang);
+					const hints = t(
+						"/help commands  ·  /outputs artifacts  ·  /language en/pt-BR  ·  Shift+Enter newline  ·  Shift+Tab thinking",
+						"/help comandos  ·  /outputs arquivos  ·  /language en/pt-BR  ·  Shift+Enter nova linha  ·  Shift+Tab raciocínio",
+						lang,
 					);
-					const descW = Math.max(1, contentW - 17);
-					for (const wf of workflows) push(row(`${theme.fg("accent", padRight(wf.name, 16))} ${theme.fg("dim", truncateVisible(shortDescription(wf.description), descW))}`));
-					if (agentData.agents.length > 0 || agentData.chains.length > 0) {
-						push(sep(), row(theme.fg("accent", theme.bold("Agents & Chains"))));
-						if (agentData.agents.length > 0) push(row(theme.fg("dim", truncateVisible(`agents  ${agentData.agents.join(", ")}`, contentW))));
-						if (agentData.chains.length > 0) push(row(theme.fg("dim", truncateVisible(`chains  ${agentData.chains.join(", ")}`, contentW))));
+
+					const lines: string[] = [];
+					const logoLines = getLogoLines();
+					const logoWidth = Math.max(...FEYNMAN_ASCII_LOGO.map((l) => visibleWidth(l)));
+					if (cardW >= logoWidth + 2) {
+						const logoPad = " ".repeat(Math.max(0, Math.floor((width - logoWidth) / 2)));
+						lines.push("");
+						for (const logoLine of logoLines) {
+							lines.push(`${logoPad}${logoLine}`);
+						}
+						lines.push("");
 					}
-				}
-				push(border(`╰${"─".repeat(innerW)}╯`), "");
-				return lines;
-			},
-			invalidate() {},
-		}));
+
+					const brandLeft = ` ◈ v${FEYNMAN_VERSION} `;
+					const langBadge = ` ${lang === "pt-BR" ? "PT-BR" : "EN"}${serviceTier ? ` · ${serviceTier}` : ""} `;
+					const topLeftLen = visibleWidth(brandLeft);
+					const topRightLen = visibleWidth(langBadge);
+					const topFill = Math.max(0, innerW - 1 - topLeftLen - topRightLen);
+					const topBorder = topLeftLen + topRightLen + 1 <= innerW
+						? b("╭─") +
+							theme.fg("accent", theme.bold(brandLeft)) +
+							b("─".repeat(topFill)) +
+							theme.fg("borderAccent", langBadge) +
+							b("╮")
+						: b("╭") + padRight(theme.fg("accent", theme.bold(` feynman v${FEYNMAN_VERSION} `)), innerW) + b("╮");
+
+					pushOut(lines, topBorder);
+
+					if (contentW >= 80) {
+						const leftW = Math.min(46, Math.max(32, Math.floor(contentW * 0.39)));
+						const rightW = contentW - leftW - 3;
+						const keyW = 9;
+						const valW = Math.max(10, leftW - keyW - 1);
+						const leftLines: string[] = [];
+						const pushKv = (key: string, value: string, color: "text" | "dim" | "borderAccent") => {
+							leftLines.push(`${theme.fg("dim", padRight(key, keyW))} ${theme.fg(color, truncateVisible(value, valW))}`);
+						};
+						pushKv(modelKey, modelLabel, "text");
+						pushKv(dirKey, dirLabel, "text");
+						pushKv(sessionKey, sessionLabel, "dim");
+						if (agentData.agents.length > 0) {
+							const wrappedAgents = wrapWords(agentData.agents.join(", "), valW);
+							leftLines.push(`${theme.fg("dim", padRight(agentsKey, keyW))} ${theme.fg("dim", wrappedAgents[0]!)}`);
+							for (const cont of wrappedAgents.slice(1)) {
+								leftLines.push(`${" ".repeat(keyW + 1)}${theme.fg("dim", cont)}`);
+							}
+						}
+						if (agentData.chains.length > 0) {
+							const wrappedChains = wrapWords(agentData.chains.join(", "), valW);
+							leftLines.push(`${theme.fg("dim", padRight(t("chains", "seq.", lang), keyW))} ${theme.fg("dim", wrappedChains[0]!)}`);
+							for (const cont of wrappedChains.slice(1)) {
+								leftLines.push(`${" ".repeat(keyW + 1)}${theme.fg("dim", cont)}`);
+							}
+						}
+						if (activitySnapshot) {
+							pushKv(lastKey, activitySnapshot, "dim");
+						}
+						leftLines.push(
+							"",
+							theme.fg("dim", truncateVisible(t(
+								`${toolCount} tools · ${agentCount} agents · ${workflows.length} workflows`,
+								`${toolCount} ferramentas · ${agentCount} agentes · ${workflows.length} fluxos`,
+								lang,
+							), leftW)),
+						);
+
+						const wfColW = Math.min(
+							22,
+							Math.max(12, ...workflows.map((wf) => Math.min(visibleWidth(wf.name), 20))) + 2,
+						);
+						const descW = Math.max(8, rightW - wfColW);
+						const rightLines: string[] = [theme.fg("borderAccent", theme.bold(workflowHeading))];
+						for (const wf of workflows) {
+							const nameCol = padRight(truncateVisible(wf.name, wfColW - 2), wfColW);
+							const localizedDesc = shortDescription(wf.rawName, getWorkflowDescription(wf.rawName, wf.description, lang), lang);
+							rightLines.push(`${theme.fg("accent", nameCol)}${theme.fg("dim", truncateVisible(localizedDesc, descW))}`);
+						}
+
+						const divCol = `${b("│")} `;
+						pushOut(lines, row(`${padRight("", leftW)} ${b("│")} ${padRight("", rightW)}`));
+						const rowCount = Math.max(leftLines.length, rightLines.length);
+						for (let i = 0; i < rowCount; i += 1) {
+							pushOut(lines, row(`${padRight(leftLines[i] ?? "", leftW)} ${divCol}${padRight(rightLines[i] ?? "", rightW)}`));
+						}
+						pushOut(lines, row(`${padRight("", leftW)} ${b("│")} ${padRight("", rightW)}`));
+						const leftSpan = padX + leftW + 1;
+						pushOut(lines, b("├") + b("─".repeat(leftSpan)) + b("┴") + b("─".repeat(Math.max(0, innerW - leftSpan - 1))) + b("┤"));
+						pushOut(lines, row(theme.fg("dim", truncateVisible(hints, contentW))));
+					} else {
+						const keyW = 8;
+						const valW = Math.max(1, contentW - keyW - 1);
+						pushOut(lines, emptyRow());
+						pushOut(lines, row(`${theme.fg("dim", padRight(modelKey, keyW))} ${theme.fg("text", truncateVisible(modelLabel, valW))}`));
+						pushOut(lines, row(`${theme.fg("dim", padRight(dirKey, keyW))} ${theme.fg("text", truncateVisible(dirLabel, valW))}`));
+						pushOut(lines, row(`${theme.fg("dim", padRight(sessionKey, keyW))} ${theme.fg("dim", truncateVisible(`${sessionLabel} · ${toolCount}t · ${agentCount}a`, valW))}`));
+						if (workflows.length > 0) {
+							pushOut(lines, b("├") + b("─".repeat(innerW)) + b("┤"));
+							pushOut(lines, row(theme.fg("borderAccent", theme.bold(workflowHeading))));
+							const wfColW = Math.min(
+								Math.min(20, Math.max(12, Math.floor(contentW * 0.4))),
+								Math.max(12, ...workflows.map((wf) => Math.min(visibleWidth(wf.name), 18))) + 2,
+							);
+							const descW = Math.max(0, contentW - wfColW);
+							for (const wf of workflows) {
+								const localizedDesc = shortDescription(wf.rawName, getWorkflowDescription(wf.rawName, wf.description, lang), lang);
+								const nameCol = padRight(truncateVisible(wf.name, Math.max(1, wfColW - 2)), wfColW);
+								pushOut(lines, row(`${theme.fg("accent", nameCol)}${descW >= 6 ? theme.fg("dim", truncateVisible(localizedDesc, descW)) : ""}`));
+							}
+						}
+						pushOut(lines, b("├") + b("─".repeat(innerW)) + b("┤"));
+						pushOut(lines, row(theme.fg("dim", truncateVisible("/help · /outputs · /language", contentW))));
+					}
+
+					pushOut(lines, b(`╰${"─".repeat(innerW)}╯`));
+					return lines.map((line) => (visibleWidth(line) <= width ? line : truncateToWidth(line, width)));
+				},
+				invalidate() {},
+			};
+		});
 	});
 }

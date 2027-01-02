@@ -82,6 +82,7 @@ Feynman reads these environment variables. `FEYNMAN_MODEL`, `FEYNMAN_THINKING`, 
 | `FEYNMAN_MODEL` | Model to use instead of the default (same as `--model`) |
 | `FEYNMAN_HOME` | Override the parent directory used to create `.feynman` (default parent: `~`) |
 | `FEYNMAN_THINKING` | Thinking level (same as `--thinking`) |
+| `FEYNMAN_LANGUAGE` | Interface and default response language (`en` or `pt-BR`; overrides `language` in `settings.json`) |
 | `FEYNMAN_SERVICE_TIER` | Request service tier (same as `--service-tier`) |
 | `ANTHROPIC_API_KEY` | Anthropic API key |
 | `OPENAI_API_KEY` | OpenAI API key |

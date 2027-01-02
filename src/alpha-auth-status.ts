@@ -1,5 +1,6 @@
 export const ALPHAXIV_USERINFO_ENDPOINT = "https://api.alphaxiv.org/auth/oauth2/userinfo";
 
+import { t } from "../metadata/i18n.mjs";
 export type AlphaAuthStatus = {
 	authenticated: boolean;
 	name?: string;
@@ -25,12 +26,18 @@ export async function verifyAlphaAuthStatus({
 		return { authenticated: false };
 	}
 	if (!response.ok) {
-		throw new Error(`alphaXiv auth verification failed: ${response.status} ${response.statusText}`);
+		throw new Error(t(
+			`alphaXiv auth verification failed: ${response.status} ${response.statusText}`,
+			`Falha ao verificar a autenticação no alphaXiv: ${response.status} ${response.statusText}`,
+		));
 	}
 
 	const userInfo = await response.json() as Record<string, unknown>;
 	if (typeof userInfo.sub !== "string" || !userInfo.sub) {
-		throw new Error("alphaXiv auth verification returned no user subject.");
+		throw new Error(t(
+			"alphaXiv auth verification returned no user subject.",
+			"A verificação da autenticação no alphaXiv não retornou o identificador do usuário.",
+		));
 	}
 	const name = typeof userInfo.name === "string" && userInfo.name.trim()
 		? userInfo.name.trim()

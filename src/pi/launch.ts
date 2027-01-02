@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { constants } from "node:os";
 
+import { t } from "../../metadata/i18n.mjs";
 import {
 	buildPiArgs,
 	buildPiEnv,
@@ -32,7 +33,7 @@ export async function runPi(
 ): Promise<number> {
 	const piCliPath = resolvePiCliPath(options.appRoot);
 	if (!piCliPath) {
-		throw new Error("Pi CLI not found. Reinstall Feynman.");
+		throw new Error(t("Pi CLI not found. Reinstall Feynman.", "O executável do Pi não foi encontrado. Reinstale o Feynman."));
 	}
 	const child = spawn(process.execPath, [piCliPath, ...args], {
 		cwd: options.workingDir,
@@ -49,7 +50,10 @@ export async function runPi(
 		child.on("error", reject);
 		child.on("exit", (code, signal) => {
 			if (signal) {
-				console.error(`feynman terminated because the Pi child exited with ${signal}.`);
+				console.error(t(
+					`feynman terminated because the Pi child exited with ${signal}.`,
+					`O Feynman foi encerrado porque o processo do Pi recebeu o sinal ${signal}.`,
+				));
 				resolvePromise(exitCodeFromSignal(signal));
 				return;
 			}
