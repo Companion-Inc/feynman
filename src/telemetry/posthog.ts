@@ -6,6 +6,7 @@ import { dirname, resolve } from "node:path";
 import { PostHog, type PostHogOptions } from "posthog-node";
 
 import { topLevelCommandNames } from "../../metadata/commands.mjs";
+import { t } from "../../metadata/i18n.mjs";
 import { getFeynmanHome, getFeynmanStateDir } from "../config/paths.js";
 
 export const DEFAULT_POSTHOG_HOST = "https://us.i.posthog.com";
@@ -17,6 +18,14 @@ export const TELEMETRY_NOTICE = [
 	"Errors include their message and stack trace, with your home folder shown as ~. It never sends prompts, model output, paper content, or tool arguments.",
 	"To opt out, set FEYNMAN_TELEMETRY=off. Learn more: https://www.feynman.is/docs/getting-started/configuration#telemetry",
 ].join("\n");
+const getTelemetryNotice = (): string => t(
+	TELEMETRY_NOTICE,
+	[
+		"O Feynman coleta dados anônimos de uso: comandos, fluxos, nomes de ferramentas, modelos, tokens e erros.",
+		"Os erros incluem mensagem e pilha de chamadas, com sua pasta pessoal exibida como ~. Prompts, respostas, artigos e argumentos de ferramentas nunca são enviados.",
+		"Para desativar, defina FEYNMAN_TELEMETRY=off. Saiba mais: https://www.feynman.is/docs/getting-started/configuration#telemetry",
+	].join("\n"),
+);
 
 const TELEMETRY_STATE_FILE = "telemetry.json";
 const TELEMETRY_DISABLED_VALUES = new Set(["0", "false", "no", "off", "disabled"]);
@@ -26,6 +35,7 @@ const FLAGS_WITH_VALUES = new Set(["-p", "--cwd", "--export", "--fork", "--mode"
 const DEFAULT_COMMAND_NAMES = new Set(topLevelCommandNames);
 const SAFE_SUBCOMMANDS: Record<string, Set<string>> = {
 	alpha: new Set(["login", "logout", "status", "search", "get", "ask", "code", "annotate"]),
+	language: new Set(["en", "pt-br", "pt", "br", "status", "unset", "clear", "default"]),
 	mcp: new Set(["add", "remove", "list", "login", "logout", "help"]),
 	model: new Set(["list", "login", "logout", "set", "tier", "help"]),
 	packages: new Set(["list", "install", "remove", "rm", "uninstall"]),
@@ -95,7 +105,7 @@ export function telemetryFirstRunNotice(home = getFeynmanHome(), interactive = p
 	const state = readTelemetryState(statePath);
 	if (state.noticeShown) return undefined;
 	try { writeTelemetryState(statePath, { ...state, noticeShown: true }); } catch { return undefined; }
-	return (telemetryNoticeThisProcess = TELEMETRY_NOTICE);
+	return (telemetryNoticeThisProcess = getTelemetryNotice());
 }
 
 export const getPostHogChildEnv = (): Record<string, string> =>
@@ -162,7 +172,10 @@ export function initializePostHogTelemetry(options: { appVersion?: string; home?
 				activeConfig = undefined;
 				if (process.env.FEYNMAN_DEBUG === "1" && !telemetryStartWarningPrinted) {
 					telemetryStartWarningPrinted = true;
-					process.stderr.write(`[feynman] Telemetry disabled for this session after a transport failure (${error instanceof Error ? error.message : "unknown error"}).\n`);
+					process.stderr.write(t(
+						`[feynman] Telemetry disabled for this session after a transport failure (${error instanceof Error ? error.message : "unknown error"}).\n`,
+						`[feynman] Telemetria desativada nesta sessão após falha de comunicação (${error instanceof Error ? error.message : "erro desconhecido"}).\n`,
+					));
 				}
 			},
 		),
@@ -170,7 +183,10 @@ export function initializePostHogTelemetry(options: { appVersion?: string; home?
 	posthogClient.on("error", () => {
 		if (process.env.FEYNMAN_DEBUG === "1" && !telemetryStartWarningPrinted) {
 			telemetryStartWarningPrinted = true;
-			process.stderr.write("[feynman] PostHog telemetry transport reported an error.\n");
+			process.stderr.write(t(
+				"[feynman] PostHog telemetry transport reported an error.\n",
+				"[feynman] Falha na comunicação com o serviço de telemetria do PostHog.\n",
+			));
 		}
 	});
 	return activeConfig;

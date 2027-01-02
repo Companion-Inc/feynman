@@ -1,3 +1,4 @@
+import { resolveActiveLanguage, t } from "../../metadata/i18n.mjs";
 import { createModelRuntime } from "./registry.js";
 
 type ModelRecord = { provider: string; id: string; name?: string };
@@ -147,8 +148,43 @@ function compareByResearchPreference(left: ModelRecord, right: ModelRecord): num
 export const choosePreferredModelRecord = <T extends ModelRecord>(available: T[]): T | undefined =>
 	available.filter((m) => !isPremiumModel(m)).slice().sort(compareByResearchPreference)[0];
 
-const recommendationFor = (preferred: ModelRecord | undefined) =>
-	preferred ? { spec: modelSpec(preferred), reason: RESEARCH_MODEL_PREFERENCES.find((e) => e.matches(preferred))?.reason ?? currentFamilyPreference(preferred)?.reason ?? "best currently authenticated fallback for research work" } : undefined;
+const REASON_PT_BR = new Map([
+	["newest authenticated Claude Opus model for source-heavy research work", "Claude Opus mais recente com autenticação para pesquisas com muitas fontes"],
+	["newest authenticated Claude Sonnet model for iterative research work", "Claude Sonnet mais recente com autenticação para pesquisas iterativas"],
+	["newest authenticated OpenAI GPT model for research synthesis", "GPT da OpenAI mais recente com autenticação para síntese de pesquisas"],
+	["newest authenticated GPT model exposed through OpenAI Codex", "GPT mais recente com autenticação pelo OpenAI Codex"],
+	["newest authenticated GPT model exposed through this provider", "GPT mais recente com autenticação por este provedor"],
+	["newest OpenCode Zen Claude Opus model for source-heavy research work", "Claude Opus mais recente do OpenCode Zen para pesquisas com muitas fontes"],
+	["newest OpenCode Zen Claude Sonnet model for iterative research work", "Claude Sonnet mais recente do OpenCode Zen para pesquisas iterativas"],
+	["newest OpenCode Zen GPT fallback when direct OpenAI access is unavailable", "GPT mais recente do OpenCode Zen sem acesso direto à OpenAI"],
+	["newest Radius Claude Opus model for source-heavy research work", "Claude Opus mais recente do Radius para pesquisas com muitas fontes"],
+	["newest Radius Claude Sonnet model for iterative research work", "Claude Sonnet mais recente do Radius para pesquisas iterativas"],
+	["newest Radius GPT fallback when direct OpenAI access is unavailable", "GPT mais recente do Radius sem acesso direto à OpenAI"],
+	["newest Claude Opus model available through GitHub Copilot", "Claude Opus mais recente disponível no GitHub Copilot"],
+	["newest Claude Sonnet model available through GitHub Copilot", "Claude Sonnet mais recente disponível no GitHub Copilot"],
+	["newest GPT model available through GitHub Copilot", "GPT mais recente disponível no GitHub Copilot"],
+	["good OpenCode Zen fallback for coding and research work", "boa alternativa do OpenCode Zen para código e pesquisa"],
+	["good OpenCode Zen fallback for source-heavy research work", "boa alternativa do OpenCode Zen para pesquisas com muitas fontes"],
+	["recommended OpenCode Go model for coding and research work", "modelo recomendado do OpenCode Go para código e pesquisa"],
+	["good OpenCode Go fallback for source-heavy research work", "boa alternativa do OpenCode Go para pesquisas com muitas fontes"],
+	["good OpenCode Go fallback for GLM-backed research work", "boa alternativa do OpenCode Go para pesquisas com GLM"],
+	["good OpenCode Go fallback for MiniMax-backed research work", "boa alternativa do OpenCode Go para pesquisas com MiniMax"],
+	["newest OpenRouter OpenAI GPT fallback when direct OpenAI access is unavailable", "GPT mais recente do OpenRouter sem acesso direto à OpenAI"],
+	["MiniMax flagship for research synthesis", "modelo principal do MiniMax para síntese de pesquisas"],
+	["good fallback when MiniMax is the available research model", "boa alternativa quando o MiniMax é o modelo disponível"],
+	["fast MiniMax fallback when MiniMax is the available research model", "alternativa rápida quando o MiniMax é o modelo disponível"],
+	["Kimi Coding Plan stable ID, auto-maps to the latest backend model", "ID estável do Kimi Coding Plan, vinculado ao modelo mais recente"],
+	["newest authenticated non-Pro Gemini model for broad research work", "Gemini mais recente fora da linha Pro para pesquisas em geral"],
+	["best currently authenticated fallback for research work", "melhor alternativa entre os modelos autenticados para pesquisa"],
+]);
+const localizeReason = (reason: string, lang = resolveActiveLanguage()) =>
+	lang === "pt-BR" ? (REASON_PT_BR.get(reason) ?? reason) : reason;
+
+const recommendationFor = (preferred: ModelRecord | undefined) => {
+	if (!preferred) return undefined;
+	const raw = RESEARCH_MODEL_PREFERENCES.find((e) => e.matches(preferred))?.reason ?? currentFamilyPreference(preferred)?.reason ?? "best currently authenticated fallback for research work";
+	return { spec: modelSpec(preferred), reason: localizeReason(raw) };
+};
 
 export const getAuthenticatedModelRecords = async (authPath: string): Promise<ModelRecord[]> =>
 	(await (await createModelRuntime(authPath)).getAvailable()).map(({ provider, id, name }) => ({ provider, id, name }));
@@ -179,17 +215,46 @@ export function buildModelStatusSnapshotFromRecords(supported: ModelRecord[], av
 	const guidance: string[] = [];
 	if (nonProAvailable.length === 0) {
 		guidance.push(...(available.length > 0
-			? ["No approved authenticated Pi models are available. Premium Pro-class models are disabled in Feynman.", "Configure an approved research model, then rerun `feynman model list`."]
-			: ["No authenticated Pi models are available yet.", "Run `feynman model login <provider>` (OAuth) or configure an API key (env var, auth.json, or models.json for custom providers).", "After auth is in place, rerun `feynman model list`."]));
+			? [
+					t(
+						"No approved authenticated Pi models are available. Premium Pro-class models are disabled in Feynman.",
+						"Nenhum modelo autenticado do Pi está aprovado para uso. Modelos da linha Pro estão desativados no Feynman.",
+					),
+					t(
+						"Configure an approved research model, then rerun `feynman model list`.",
+						"Configure um modelo de pesquisa aprovado e execute `feynman model list` novamente.",
+					),
+				]
+			: [
+					t("No authenticated Pi models are available yet.", "Nenhum modelo autenticado do Pi disponível até agora."),
+					t(
+						"Run `feynman model login <provider>` (OAuth) or configure an API key (env var, auth.json, or models.json for custom providers).",
+						"Execute `feynman model login <provedor>` (OAuth) ou configure uma chave de API em variável de ambiente, auth.json ou models.json.",
+					),
+					t("After auth is in place, rerun `feynman model list`.", "Após a autenticação, execute `feynman model list` novamente."),
+				]));
 	} else if (!current) {
 		guidance.push(
-			recommended ? `No default research model is set. Recommended: ${recommended.spec}.` : "No default research model is set, and no approved research model is available for automatic selection.",
-			"Run `feynman model set <provider/model>` after choosing from `feynman model list`.",
+			recommended
+				? t(`No default research model is set. Recommended: ${recommended.spec}.`, `Nenhum modelo padrão definido. Recomendação: ${recommended.spec}.`)
+				: t(
+						"No default research model is set, and no approved research model is available for automatic selection.",
+						"Nenhum modelo padrão definido e nenhum modelo aprovado disponível para seleção automática.",
+					),
+			t(
+				"Run `feynman model set <provider/model>` after choosing from `feynman model list`.",
+				"Escolha um modelo em `feynman model list` e execute `feynman model set <provedor/modelo>`.",
+			),
 		);
 	} else if (!currentValid) {
 		guidance.push(
-			`Configured default model is unavailable: ${current}.`,
-			recommended ? `Switch to the current research recommendation: ${recommended.spec}.` : "Configure an approved research model before using automatic model selection.",
+			t(`Configured default model is unavailable: ${current}.`, `Modelo padrão configurado indisponível: ${current}.`),
+			recommended
+				? t(`Switch to the current research recommendation: ${recommended.spec}.`, `Mude para o modelo recomendado: ${recommended.spec}.`)
+				: t(
+						"Configure an approved research model before using automatic model selection.",
+						"Configure um modelo de pesquisa aprovado antes de usar a seleção automática.",
+					),
 		);
 	}
 

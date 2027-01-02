@@ -31,6 +31,7 @@ Workflow prompts can call the bundled agents (researcher, reviewer, writer, veri
 | `/log` | Write a durable session log with completed work, findings, open questions, and next steps |
 | `/help` | Show grouped Feynman commands and prefill the editor with a selected command |
 | `/init` | Bootstrap `AGENTS.md` and session-log folders for a research project |
+| `/language [en\|pt-BR]` | Switch interface and response language between English (default) and Brazilian Portuguese |
 | `/outputs` | Browse all research artifacts (papers, outputs, experiments, notes) |
 | `/tools` | Browse public research tools with their source and parameter summary |
 | `/service-tier` | View or set the provider service tier override for supported models |

@@ -1,6 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
+import { resolveActiveLanguage, t } from "../../metadata/i18n.mjs";
 import { readJsonFile } from "../config/json-file.js";
 import { getFeynmanAgentDir, getFeynmanHome } from "../config/paths.js";
 
@@ -42,7 +43,8 @@ export type PiWebAccessStatus = {
 };
 
 const CUSTOM_PROVIDER_NAME = /^[a-z0-9][a-z0-9-]*$/;
-const ROUTE_LABELS: Partial<Record<PiWebSearchProvider, string>> = { auto: "Auto", perplexity: "Perplexity", exa: "Exa", gemini: "Gemini" };
+const ROUTE_LABELS_EN: Partial<Record<PiWebSearchProvider, string>> = { auto: "Auto", perplexity: "Perplexity", exa: "Exa", gemini: "Gemini" };
+const ROUTE_LABELS_PT_BR: Partial<Record<PiWebSearchProvider, string>> = { auto: "Automático", perplexity: "Perplexity", exa: "Exa", gemini: "Gemini" };
 const nonEmpty = (value: unknown): string | undefined => (typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined);
 const isPlainObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -96,16 +98,29 @@ export function savePiWebAccessConfig(updates: Partial<Record<keyof PiWebAccessC
 	try { chmodSync(configPath, 0o600); } catch {}
 }
 
-export function getPiWebAccessStatus(config: PiWebAccessConfig = loadPiWebAccessConfig(), configPath = getPiWebSearchConfigPath()): PiWebAccessStatus {
+export function getPiWebAccessStatus(config: PiWebAccessConfig = loadPiWebAccessConfig(), configPath = getPiWebSearchConfigPath(), lang = resolveActiveLanguage()): PiWebAccessStatus {
 	const customProviders = getCustomSearchProviderNames(config);
 	const searchProvider = normalizeProvider(config.searchProvider, customProviders) ?? normalizeProvider(config.route, customProviders) ?? normalizeProvider(config.provider, customProviders) ?? "auto";
 	const requestProvider = normalizeProvider(config.provider, customProviders) ?? normalizeProvider(config.route, customProviders) ?? searchProvider;
-	const routeLabel = ROUTE_LABELS[searchProvider as PiWebSearchProvider] ?? searchProvider;
+	const labels = lang === "pt-BR" ? ROUTE_LABELS_PT_BR : ROUTE_LABELS_EN;
+	const routeLabel = labels[searchProvider as PiWebSearchProvider] ?? searchProvider;
 	const note = searchProvider === "auto"
-		? "Pi web-access picks from the search providers you have keys or sign-ins for. Browser-cookie fallback is opt-in."
+		? t(
+				"Pi web-access picks from the search providers you have keys or sign-ins for. Browser-cookie fallback is opt-in.",
+				"O pi-web-access escolhe entre os provedores para os quais você tem chave ou sessão ativa. O uso de cookies do navegador exige autorização.",
+				lang,
+			)
 		: searchProvider === "all"
-			? "Pi web-access searches every eligible provider at once."
-			: `Pi web-access will use ${routeLabel} for search.`;
+			? t(
+					"Pi web-access searches every eligible provider at once.",
+					"O pi-web-access consulta todos os provedores disponíveis ao mesmo tempo.",
+					lang,
+				)
+			: t(
+					`Pi web-access will use ${routeLabel} for search.`,
+					`O pi-web-access usará ${routeLabel} nas buscas.`,
+					lang,
+				);
 	return {
 		configPath,
 		configExists: existsSync(configPath),
@@ -126,17 +141,35 @@ export function getPiWebAccessStatus(config: PiWebAccessConfig = loadPiWebAccess
 	};
 }
 
-export function formatPiWebAccessDoctorLines(status: PiWebAccessStatus = getPiWebAccessStatus()): string[] {
+export function formatPiWebAccessDoctorLines(status: PiWebAccessStatus = getPiWebAccessStatus(), lang = resolveActiveLanguage()): string[] {
 	return [
-		"web access: pi-web-access",
-		`  search route: ${status.routeLabel}`,
-		`  request route: ${status.requestProvider}`,
-		`  search workflow: ${status.workflow}`,
-		`  saved api keys: ${status.configuredKeys.join(", ") || "none"}`,
-		`  gemini browser fallback: ${status.geminiBrowserEnabled ? "enabled" : "disabled"}`,
-		...(status.geminiBrowserEnabled && status.chromeProfile ? [`  gemini browser profile: ${status.chromeProfile}`] : []),
-		`  config path: ${status.configPath}${status.configExists ? "" : " (not created yet)"}`,
-		`  note: ${status.note}`,
-		...(!status.configExists ? ["  hint: run `feynman search set <provider> [api-key]` to configure web search (`feynman search set` lists providers)"] : []),
+		t("web access: pi-web-access", "Acesso à web: pi-web-access", lang),
+		t(`  search route: ${status.routeLabel}`, `  Rota de busca: ${status.routeLabel}`, lang),
+		t(`  request route: ${status.requestProvider}`, `  Rota de requisições: ${status.requestProvider}`, lang),
+		t(`  search workflow: ${status.workflow}`, `  Fluxo de busca: ${status.workflow === "none" ? "nenhum" : status.workflow}`, lang),
+		t(`  saved api keys: ${status.configuredKeys.join(", ") || "none"}`, `  Chaves de API salvas: ${status.configuredKeys.join(", ") || "nenhuma"}`, lang),
+		t(
+			`  gemini browser fallback: ${status.geminiBrowserEnabled ? "enabled" : "disabled"}`,
+			`  Fallback do Gemini no navegador: ${status.geminiBrowserEnabled ? "ativado" : "desativado"}`,
+			lang,
+		),
+		...(status.geminiBrowserEnabled && status.chromeProfile
+			? [t(`  gemini browser profile: ${status.chromeProfile}`, `  Perfil do navegador para o Gemini: ${status.chromeProfile}`, lang)]
+			: []),
+		t(
+			`  config path: ${status.configPath}${status.configExists ? "" : " (not created yet)"}`,
+			`  Arquivo de configuração: ${status.configPath}${status.configExists ? "" : " (ainda não criado)"}`,
+			lang,
+		),
+		t(`  note: ${status.note}`, `  Observação: ${status.note}`, lang),
+		...(!status.configExists
+			? [
+					t(
+						"  hint: run `feynman search set <provider> [api-key]` to configure web search (`feynman search set` lists providers)",
+						"  Dica: configure a busca na web com `feynman search set <provedor> [chave-de-api]` (`feynman search set` lista os provedores)",
+						lang,
+					),
+				]
+			: []),
 	];
 }
