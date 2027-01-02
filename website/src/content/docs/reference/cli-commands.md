@@ -73,6 +73,17 @@ feynman mcp add zotero --env ZOTERO_LOCAL=true -- zotero-mcp
 feynman mcp list
 ```
 
+To search for passages in research papers, connect to [Ai2's Asta Scientific Corpus](https://allenai.org/asta/resources/mcp). You can try it without an API key. Ai2 offers higher rate limits with a key.
+
+```bash
+feynman mcp add asta --url https://asta-tools.allen.ai/mcp/v1
+feynman mcp list
+```
+
+Check that `feynman mcp list` shows `asta: connected` and lists `snippet_search`. Then try this prompt in a new Feynman session.
+
+> Use Asta to find passages comparing sparse and dense retrieval on BEIR. Link each passage to its paper and explain which datasets the comparison covers.
+
 Inside a session, `/mcp` shows connections and lets you sign in or reconnect. Pi's [MCP guide](https://pi.dev/docs/latest/mcp) covers remote servers, tokens, and tool exposure.
 
 ## Web search
